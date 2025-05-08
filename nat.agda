@@ -75,4 +75,42 @@ module Theory where
 
     
       
+-- Definition using nat theory
+module Theory2 where
 
+  open import Data.Sum
+  open import Data.Product
+
+  record T : Set₁ where
+    field
+      Nat : Set
+      z : Nat
+      s : Nat → Nat
+
+      ind : (P : Nat → Set) → P z → (∀ n → P n → P (s n)) → ∀ n → P n
+
+      plus : Nat → Nat → Nat
+      plus-z : ∀ a → plus z a ≡ a
+      plus-s : ∀ a b → plus (s a) b ≡ s (plus a b)
+
+  -- Assume that we have a model of this theory called N
+  module _ (N : T) where
+    -- get access to all the operatons/equalities of N
+    open T N  
+  
+    thm-v : ∀ a b → plus a (s b) ≡ s (plus a b)
+    thm-v = 
+      ind _
+          (λ b →
+           begin
+             plus z (s b) ≡⟨ plus-z (s b) ⟩
+             s b          ≡⟨ cong s (sym (plus-z b)) ⟩
+             s (plus z b)
+           ∎)
+          (λ a-1 IH b →
+           begin
+             plus (s a-1) (s b) ≡⟨ plus-s a-1 (s b) ⟩
+             s (plus a-1 (s b)) ≡⟨ cong s (IH b) ⟩
+             s (s (plus a-1 b)) ≡⟨ cong s (sym (plus-s a-1 b)) ⟩
+             s (plus (s a-1) b)
+           ∎)
