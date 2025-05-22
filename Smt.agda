@@ -47,28 +47,25 @@ print-smt (dec-type name constructors)
 print-smt (dec-fun name args ty)
   = printf "(declare-fun %s (%s) %s)" name (S.intersperse " " $ L.map (printf "%s") args)  ty
 print-smt (assert vars body) 
-  = printf "(assert %s %s)" (binders vars) (print-exp body)
-  where
-    binders : _ → _
-    binders [] = ""
-    binders xs = printf "(forall %s)" (print-binders xs)
-
+  = printf "(assert (forall (%s) %s))" (print-binders vars) (print-exp body)
 print-smt (assert-not vars body) 
-  = printf "(assert-not %s %s)" (binders vars) (print-exp body)
-  where
-    binders : _ → _
-    binders [] = ""
-    binders xs = printf "(forall %s)" (print-binders xs)
+  = printf "(assert-not (forall (%s) %s))" (print-binders vars) (print-exp body)
 
 print-prog : Prog → String
 print-prog = S.intersperse "\n" ∘ L.map print-smt
 
+private module Test where
+  open import Relation.Binary.PropositionalEquality hiding ([_])
 
-module Example where
   pattern arg₀ x = x , []
   pattern eq a b = call "=" (a ∷ b ∷ [])
   pattern plus a b = call "plus" (a ∷ b ∷ [])
   pattern s x = call "s" (x ∷ [])
+
+  _ : print-smt (assert (("x" , "nat") ∷ ("y" , "nat")  ∷ [])
+                        (eq (var "x") (var "x"))) 
+      ≡ "(assert (forall ((x nat) (y nat)) (= x x)))"
+  _ = refl
 
   ex : Prog
   ex = 
