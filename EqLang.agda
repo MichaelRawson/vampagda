@@ -4,6 +4,7 @@ open import Data.Fin using (Fin; zero; suc)
 open import Data.Empty
 open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary
+open import Function
 
 infixr 5 _⊡_
 _⊡_ = trans
@@ -109,7 +110,37 @@ ex-interp = ⟦ ex ⟧ ⟦_⟧ₐ
 
 
 
--- neg : (a b : ℕ) → ¬ (a ≢ b) → a ≡ b
--- neg a b ¬¬p with a ≟ b
--- ... | yes p = p
--- ... | no ¬p = ⊥-elim (¬¬p ¬p)
+
+-- Translation with double negation
+InterpNeq : E n → E n → Set
+InterpNeq {n} a b = (ρ : Env ℕ n) → ¬ (⟦ a ⟧ₑ ρ ≢ ⟦ b ⟧ₑ ρ)
+
+-- TODO ¬¬ is a monad
+cong¬ : (Y → X) → ¬ X → ¬ Y
+cong¬ f ¬x y = ¬x (f y)
+
+cong¬¬ : (X → Y) → ¬ ¬ X → ¬ ¬ Y
+cong¬¬ f ¬¬x ¬y = ¬¬x (cong¬ f ¬y)
+
+app¬¬ : ¬ ¬ (X → Y) → ¬ ¬ X → ¬ ¬ Y 
+app¬¬ ¬¬f ¬¬x ¬y = ¬¬x λ x → ¬¬f λ f → ¬y (f x)
+
+return¬¬ : X → ¬ ¬ X
+return¬¬ x ¬x = ¬x x
+
+⟦_⟧' : Eq n x y → (∀ {x y} → Ax n x y → InterpEq x y) → InterpNeq x y
+⟦ `refl ⟧' α ρ z = z refl
+⟦ `sym e ⟧' α ρ = cong¬¬ sym (⟦ e ⟧' α ρ)
+⟦ `trans e e₁ ⟧' α ρ = let t = ⟦ e ⟧' α ρ; u = ⟦ e₁ ⟧' α ρ in app¬¬ (cong¬¬ trans t) u 
+⟦ `axiom x ⟧' α ρ = return¬¬ (α x ρ)
+⟦ `apply {x = x}{y} e s ⟧' α ρ = let t =  ⟦ e ⟧' α (sub-env s ρ) in app¬¬ (cong¬¬ trans (return¬¬ (⟦⟧ₑ-sub x s ρ))) (app¬¬ (cong¬¬ trans t) (return¬¬ (sym (⟦⟧ₑ-sub y s ρ))))
+
+neg : {a b : ℕ} → ¬ (a ≢ b) → a ≡ b
+neg {a} {b} ¬¬p with a ≟ b
+... | yes p = p
+... | no ¬p = ⊥-elim (¬¬p ¬p)
+
+ex-interp' = neg ∘ ⟦ ex ⟧' ⟦_⟧ₐ
+
+
+
