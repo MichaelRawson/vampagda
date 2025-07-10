@@ -55,23 +55,42 @@
 :-dynamic(input/4).
 
 load(end_of_file) :- !.
-load(tff(Name, Role, Formula, Record)) :- assert(input(Name, Role, Formula, Record)), load_all.
-load(fof(Name, Role, Formula, Record)) :- assert(input(Name, Role, Formula, Record)), load_all.
+load(tff(Name, Role, Formula, Record)) :- asserta(input(Name, Role, Formula, Record)), load_all.
+load(fof(Name, Role, Formula, Record)) :- asserta(input(Name, Role, Formula, Record)), load_all.
 
 load_all :- read(Atom), load(Atom).
 
+:- op(405, xfx, ≡).
+:- op(400, fy, ∀).
+:- op(450, xfy, →).
+
+agda_variable_list([]).
+agda_variable_list([X|Xs]) :- var_number(X, N), format(" x~d", [N]), agda_variable_list(Xs).
+
+agda_term_list([]).
+agda_term_list([T|Ts]) :- format(" "), agda(T), agda_term_list(Ts).
+
+agda(L = R) => agda(L), format(" ≡ "), agda(R).
+agda(!Xs: F) => format("∀"), agda_variable_list(Xs), format(" → "), agda(F).
+agda(T), var_number(T, N) => format("x~d", [N]).
+agda(T) =>
+  T =.. [F|Args],
+  format("(~w", [F]), agda_term_list(Args), format(")").
+agda(T) => print(T).
+
 claim(Name, L != R) => claim(Name, L = R).
 claim(Name, Formula) =>
-  format("  "),
-  print(Name),
-  format(" : "),
-  print(Formula), nl,
-  format("  "),
-  print(Name),
-  format(" = ").
+  numbervars(Formula, 0, _),
+  format("  ~w : ", [Name]),
+  agda(Formula), nl,
+  format("  ~w = ", [Name]).
 
 justify(_, file(_, Name)) => print(Name).
 justify(_, Inference) => print(Inference).
+
+todo(X) :-
+  format("? -- "),
+  print(X).
 
 prove(_, negated_conjecture, _, _) => true.
 prove(Name, axiom, Axiom, file(_, Original)) =>
@@ -84,18 +103,18 @@ prove(_, _, $false, inference(trivial_inequality_removal, _, [Main])) =>
 prove(Name, _, _ != _, inference(forward_demodulation, [_, lhs(LHS), target(Target)], [Main, Side])) =>
   input(Main, _, Conclusion, _),
   claim(Main, Conclusion),
-  print([forward_demodulation, LHS, Target, Side, Name]), nl.
+  todo([forward_demodulation, LHS, Target, Side, Name]), nl.
 prove(Name, _, _ != _, inference(superposition, [_, _, _, lhs(LHS), target(Target)], [Main, Side])) =>
   input(Main, _, Conclusion, _),
   claim(Main, Conclusion),
-  print([superposition, LHS, Target, Side, Name]), nl.
+  todo([superposition, LHS, Target, Side, Name]), nl.
 prove(Name, _, !Xs: L = R, inference(forward_demodulation, [_, lhs(LHS), target(Target)], [Main, Side])) =>
   claim(Name, !Xs: L = R),
-  print([forward_demodulation, LHS, Target, Main, Side]), nl.
+  todo([forward_demodulation, LHS, Target, Main, Side]), nl.
 prove(Name, _, !Xs: L = R, inference(superposition, [_, _, _, lhs(LHS), target(Target)], [Main, Side])) =>
   claim(Name, !Xs: L = R),
-  print([superposition, LHS, Target, Main, Side]), nl.
-prove(Name, Role, Formula, Info) => format("TODO "), print([Name, Role, Formula, Info]), nl.
+  todo([superposition, LHS, Target, Main, Side]), nl.
+prove(Name, Role, Formula, Info) => todo([Name, Role, Formula, Info]), nl.
 
 main :-
   load_all,
