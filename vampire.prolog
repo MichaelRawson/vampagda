@@ -36,7 +36,7 @@ todo(X) :- format("? -- ~w\n", [X]).
 replace(From, To, S, T, C)
 
 Is it possible to make S into T by rewriting From into To?
-T is assumed to be ground.
+T is assumed to be ground (as a result of numbervars).
 C is a 'context': S, with holes punched in it where a rewrite happens - 'x' marks the spot.
 */
 % S is the same as T here
@@ -62,6 +62,11 @@ replace_all(From, To, [S|Ss], [T|Ts], [C|Cs]) :-
   replace(From, To, S, T, C),
   replace_all(From, To, Ss, Ts, Cs).
 
+instantiate(Premise, Terms, Result) :-
+  term_variables(Terms, Vars),
+  maplist(=(inhabit), Vars),
+  Result =.. [Premise|Terms].
+
 /*
 Produce an Agda proof term for a rewrite step.
 
@@ -74,8 +79,8 @@ modulo some unification - luckily, Prolog does that bit for us.
 Main - the name of the premise that will be rewritten
 Side - the name of the premise that will do the rewriting
 Conclusion - the name of the present goal
-QRewrite - the formula corresponding to Main
-QRewritten - the formula corresponding to Conclusion
+QRewrite - the (quantified) formula corresponding to Main
+QRewritten - the (quantified) formula corresponding to Conclusion
 
 NB for backward rewrites, the proof DAG is rotated, so neither
 input(Main, _, QRewrite, _).
@@ -93,16 +98,16 @@ rewrite(Main, Side, Conclusion, QRewrite, QRewritten) :-
   symmetric(Equation, From = To, EquationLR),
   symmetric(Rewrite, Rewrite2, RewriteLR),
   % ...and work out how to do the replacement unification, by search
-  replace(From, To, Rewrite2, Rewritten, L = R),
+  replace(From, To, Rewrite2, Rewritten, Context),
   % when we get here, cut!
   % we don't care how it was rewritten, just that it was
   !,
   % Agda instantiations of main and side premises
-  SideTerm =.. [Side|SideVars],
-  MainTerm =.. [Main|MainVars],
-  format("rw ~@ (λ x → ~@) (λ x → ~@) ~@\n", [
+  instantiate(Side, SideVars, SideTerm),
+  instantiate(Main, MainVars, MainTerm),
+  format("rw ~@ (λ x → ~@) ~@\n", [
     agda_symmetric(SideTerm, EquationLR),
-    agda(L), agda(R),
+    agda(Context),
     agda_symmetric(MainTerm, RewriteLR)
   ]).
 
