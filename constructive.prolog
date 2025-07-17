@@ -1,3 +1,4 @@
+:-consult(agda).
 :-consult(tptp).
 :-dynamic(input/4).
 :-dynamic(proven/1).
@@ -28,6 +29,7 @@ agda_prefix(Name, F) :-
   agda_type(Name, F),
   quantified(F, Xs, _),
   format("  ~w~@ = ", [Name, agda_list(Xs)]).
+
 
 % leave a hole for when we goofed
 todo(X) :- format("? -- ~w\n", [X]).

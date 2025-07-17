@@ -5,9 +5,9 @@
 (declare-fun plus (nat nat) nat)
 
 ; zero-plus
-(assert (forall ((x nat)) (= (plus zero x) x)))
+(assert (! (forall ((x nat)) (= (plus zero x) x)) :named zero-plus))
 ; succ-plus
-(assert (forall ((x nat) (y nat)) (= (plus (s x) y) (s (plus x y)))))
+(assert (! (forall ((x nat) (y nat)) (= (plus (s x) y) (s (plus x y)))) :named succ-plus))
 ; plus is commutative
 (assert (forall ((x nat) (y nat)) (= (plus x y) (plus y x))))
 
