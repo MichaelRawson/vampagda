@@ -17,6 +17,7 @@ open import Data.Maybe.Instances
 open import Data.Nat
 open import Data.Unit
 open import Data.Bool
+open import Text.Printf
 open import Function
 open import refhelper
 
@@ -103,6 +104,13 @@ binders-lookup _ _ = typeError (strErr "wrong de Bruijn index" ∷ [])
 extract-term : (bs : List Binder) → Term → TC Exp
 -- For now variables are first-order, so we cannot call them
 extract-term bs (var x []) = Smt.var <$> binders-lookup bs x
+extract-term bs (lit (nat n)) = convert-nat n
+  where
+    -- TODO: Figure out what happens if zero/suc do not come
+    --       from built-in Nat, is this going to work?
+    convert-nat : ℕ → _
+    convert-nat 0       = return $ Smt.call (showName (quote zero)) []
+    convert-nat (suc n) = Smt.call (showName (quote suc)) ∘ L.[_] <$> convert-nat n
 extract-term bs (con c args) = Smt.call (showName c)
                                           <$> mapM (extract-term bs ∘ unArg) args
 extract-term bs (def f args) = Smt.call (showName f)
@@ -118,20 +126,20 @@ extract-pattern bs (dot t) = extract-term bs t
 extract-pattern bs (var x) = Smt.var <$> binders-lookup bs x
 extract-pattern _ p = typeError (strErr "unexpected pattern " ∷ ErrorPart.pattErr p ∷ [])
 
-extract-clause : (n : String) → (bs : List Binder) → List Pattern → Term → TC Smt
-extract-clause n bs ps t = do
+extract-clause : (c : ℕ) (n : String) → (bs : List Binder) → List Pattern → Term → TC Smt
+extract-clause c n bs ps t = do
   pats ← mapM (extract-pattern bs) ps
   b ← extract-term bs t
-  return (assert (L.reverse bs) (call "=" ((call n pats) ∷ b ∷ [])))
+  return (assert (printf "%s-clause-%u" n c) (L.reverse bs) (call "=" ((call n pats) ∷ b ∷ [])))
 
-extract-clauses : (n : String) → (cs : Clauses) → TC (List Smt)
-extract-clauses n [] = return []
-extract-clauses n (clause tel ps t ∷ cs) = do
+extract-clauses : (c : ℕ) (n : String) → (cs : Clauses) → TC (List Smt)
+extract-clauses c n [] = return []
+extract-clauses c n (clause tel ps t ∷ cs) = do
   bs ← tel-binders tel []
-  smt ← extract-clause n bs (L.map unArg ps) t
-  smts ← extract-clauses n cs
+  smt ← extract-clause c n bs (L.map unArg ps) t
+  smts ← extract-clauses (1 + c) n cs
   return (smt ∷ smts)
-extract-clauses n (absurd-clause tel ps ∷ cs) = extract-clauses n cs
+extract-clauses c n (absurd-clause tel ps ∷ cs) = extract-clauses c n cs
 
 
 -- NOTE: this is incredibly simplified right now
@@ -147,10 +155,17 @@ thm-args-ret _ _ =
   typeError (strErr "we assume that arguments are simple types" ∷ [])
 
 
+extract-goal : (n : String) (ty : Type) → TC Smt
+extract-goal n ty = do
+  as , r ← thm-args-ret ty []
+  return (assert-not n as r)
+
 extract-thm : (n : String) (ty : Type) → TC Smt
 extract-thm n ty = do
   as , r ← thm-args-ret ty []
-  return (assert-not as r)
+  return (assert n as r)
+
+
 
 macro
   kdata : Name → Term → TC ⊤
@@ -162,8 +177,11 @@ macro
   kfun-cl : Name → Term → TC ⊤
   kfun-cl n a = do
     (function cs) ← getDefinition n where _ → typeError (strErr "def expected" ∷ [])
-    l ← extract-clauses (showName n) cs
+    l ← extract-clauses 1 (showName n) cs
     quoteTC l >>= unify a
+
+  kgoal : Name → Term → TC ⊤
+  kgoal n a = getType n >>= extract-goal (showName n) >>= quoteTC >>= unify a
 
   kthm : Name → Term → TC ⊤
   kthm n a = getType n >>= extract-thm (showName n) >>= quoteTC >>= unify a
@@ -174,9 +192,14 @@ macro
   getdef : Name → Term → TC ⊤
   getdef n a = getDefinition n >>= quoteTC >>= unify a
 
+  kfun : Name → Term → TC ⊤
+  kfun n a = do
+    ty ← getType n >>= extract-fun-ty (showName n)
+    (function cs) ← getDefinition n where _ → typeError (strErr "def expected" ∷ [])
+    cl ← extract-clauses 1 (showName n) cs
+    quoteTC (ty ∷ cl) >>= unify a
 
 module Test where
   
   plus-smts : String
-  plus-smts = print-prog (kdata N ∷ kfun-ty plus ∷ kfun-cl plus L.++ [ kthm thm ])
-
+  plus-smts = print-prog (kdata N ∷ kfun plus L.++ [ kgoal thm ])

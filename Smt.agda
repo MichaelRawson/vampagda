@@ -18,7 +18,7 @@ data Exp : Set where
 data Smt : Set where
   dec-type : (name : Id) (constructors : List Arg) → Smt
   dec-fun : (name : Id) (args : List Ty) → Ty → Smt
-  assert assert-not : (vars : List Binder) (body : Exp) → Smt
+  assert assert-not : (name : Id)(vars : List Binder) (body : Exp) → Smt
 
 Prog = List Smt
 
@@ -46,10 +46,10 @@ print-smt (dec-type name constructors)
   = printf "(declare-datatype %s (%s))" name (print-args constructors)
 print-smt (dec-fun name args ty)
   = printf "(declare-fun %s (%s) %s)" name (S.intersperse " " $ L.map (printf "%s") args)  ty
-print-smt (assert vars body) 
-  = printf "(assert (forall (%s) %s))" (print-binders vars) (print-exp body)
-print-smt (assert-not vars body) 
-  = printf "(assert-not (forall (%s) %s))" (print-binders vars) (print-exp body)
+print-smt (assert name vars body) 
+  = printf "(assert (! (forall (%s) %s) :named %s))" (print-binders vars) (print-exp body) name
+print-smt (assert-not name vars body) 
+  = printf "(assert-not (! (forall (%s) %s) :named %s))" (print-binders vars) (print-exp body) name
 
 print-prog : Prog → String
 print-prog = S.intersperse "\n" ∘ L.map print-smt
@@ -62,9 +62,9 @@ private module Test where
   pattern plus a b = call "plus" (a ∷ b ∷ [])
   pattern s x = call "s" (x ∷ [])
 
-  _ : print-smt (assert (("x" , "nat") ∷ ("y" , "nat")  ∷ [])
+  _ : print-smt (assert "blah"  (("x" , "nat") ∷ ("y" , "nat")  ∷ [])
                         (eq (var "x") (var "x"))) 
-      ≡ "(assert (forall ((x nat) (y nat)) (= x x)))"
+      ≡ "(assert (! (forall ((x nat) (y nat)) (= x x)) :named blah))"
   _ = refl
 
   ex : Prog
@@ -76,15 +76,18 @@ private module Test where
     ∷ dec-fun "plus" ("nat" ∷ "nat" ∷ []) "nat" 
 
     -- equations
-    ∷ assert (("x" , "nat") ∷ []) 
+    ∷ assert "plus-z"
+             (("x" , "nat") ∷ []) 
              (eq (plus (const "zero") (var "x"))
                  (var "x"))
-    ∷ assert (("x" , "nat") ∷ ("y" , "nat") ∷ []) 
+    ∷ assert "plus-s"
+             (("x" , "nat") ∷ ("y" , "nat") ∷ []) 
              (eq (plus (s (var "x")) (var "y")) 
                  (s (plus (var "x") (var "y"))))
 
     -- our theorem
-    ∷ assert-not (("x" , "nat") ∷ ("y" , "nat") ∷ [])
+    ∷ assert-not "+-suc"
+                 (("x" , "nat") ∷ ("y" , "nat") ∷ [])
                  (eq (plus (var "x") (s (var "y")))
                      (s (plus (var "x") (var "y"))))
     ∷ []
