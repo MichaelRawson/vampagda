@@ -35,7 +35,7 @@ instance
 open import Smt
 
 
-variable
+private variable
   X Y Z : Set
 
 -- FIXME: we could get this through some instance magick from the stdlib

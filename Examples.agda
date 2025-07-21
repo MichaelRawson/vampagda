@@ -6,7 +6,6 @@ open import Relation.Binary.PropositionalEquality hiding ([_])
 open import Extract
 open import Smt
 
-
 infixl 10 _⊡_
 _⊡_ = trans
 
@@ -81,4 +80,26 @@ module TestNatDiv where
                    ++ [ kthm +-suc ]
                    ++ [ kthm +-idr ]
                    ++ [ kgoal a≤n⇒a[modₕ]n≡a ])
+
+
+module Group where
+  postulate
+    X : Set
+    mul : X → X → X
+    eps : X
+
+    assoc : ∀ x y z → mul (mul x y) z ≡ mul x (mul y z) 
+    idl : ∀ x → mul eps x ≡ x
+    sq : ∀ x → mul x x ≡ eps
+
+    comm : ∀ x y → mul x y ≡ mul y x
+
+  ex : String
+  ex = print-prog ([ kfun-ty mul ]
+                   ++ [ kfun-ty eps ]
+                   ++ [ kthm  assoc ]
+                   ++ [ kthm  idl ]
+                   ++ [ kthm  sq ]
+                   ++ [ kgoal comm ])
+
 
