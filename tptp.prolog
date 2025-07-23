@@ -53,14 +53,21 @@
 :-op(1150,xfx,:=).
 
 load(end_of_file) :- !.
-load(tff(Name, Role, Formula, Record)) :- assert(input(Name, Role, Formula, Record)), load_all.
-load(fof(Name, Role, Formula, Record)) :- assert(input(Name, Role, Formula, Record)), load_all.
+load(tff(_, type, _)) :- !, load_all.
+load(tff(Name, Role, Formula, Record)) :- asserta(input(Name, Role, Formula, Record)), load_all.
+load(fof(Name, Role, Formula, Record)) :- asserta(input(Name, Role, Formula, Record)), load_all.
 
 load_all :-
   read(Atom),
   load(Atom).
 
-quantified(!Xs: F, Xs, F) :- !.
+strip_sort(X : _, Y) => X = Y.
+strip_sort(X, Y) => X = Y.
+
+quantified(!Xs: G, Zs, F) :- !,
+  maplist(strip_sort, Xs, Xss),
+  quantified(G, Ys, F),
+  append(Xss, Ys, Zs).
 quantified(F, [], F) :- !.
 
 symmetric(From = To, From = To, lr).

@@ -1,18 +1,21 @@
-:-consult(agda).
 :-consult(tptp).
 :-dynamic(input/4).
 :-dynamic(proven/1).
 
+agda_var_list([]) => true.
+agda_var_list([(X : S)|Xs]) => format(" (~@ : ~@)~@", [agda(X), agda(S), agda_var_list(Xs)]).
+agda_var_list([X|Xs]) => format(" ~@~@", [agda(X), agda_var_list(Xs)]).
+
 agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
-agda(!Xs: F) => format("∀~@ → ~@", [agda_list(Xs), agda(F)]).
+agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
+agda(X : T) => format("(~@ : ~@)", [agda(X), agda(T)]).
 % variables should be bound with numbervars first
 agda('$VAR'(N)) => format("x~d", [N]).
 agda(T), nonvar(T) =>
   T =.. [F|Args],
-  format("(~w~@)", [F, agda_list(Args)]).
+  format("(~w~@)", [F, maplist(space_then_agda, Args)]).
 
-agda_list([]).
-agda_list([T|Ts]) :- format(" ~@~@", [agda(T), agda_list(Ts)]).
+space_then_agda(T) :- format(" ~@", [agda(T)]).
 
 agda_symmetric(T, lr) :- agda(T).
 agda_symmetric(T, rl) :- agda(sym(T)).
@@ -21,14 +24,13 @@ agda_symmetric(T, rl) :- agda(sym(T)).
 % also canonically number variables in Formula
 agda_type(Name, Formula) :-
   numbervars(Formula, 0, _),
-  %ignore_negation(Formula, F),
   format("  ~w : ~@\n", [Name, agda(Formula)]).
 
 % invoke agda_type, then print "Name x y z ... = " ready for a proof term
 agda_prefix(Name, F) :-
   agda_type(Name, F),
   quantified(F, Xs, _),
-  format("  ~w~@ = ", [Name, agda_list(Xs)]).
+  format("  ~w~@ = ", [Name, agda_var_list(Xs)]).
 
 
 % leave a hole for when we goofed
@@ -44,7 +46,7 @@ C is a 'context': S, with holes punched in it where a rewrite happens - 'x' mark
 % S is the same as T here
 replace(_, _, T, T, T).
 % rewrite
-replace(From, T, S, T, x) :-
+replace(From, T, S, T, vampire_x) :-
   % we don't need to rewrite below variables
   nonvar(S),
   unify_with_occurs_check(From, S).
@@ -107,7 +109,7 @@ rewrite(Main, Side, Conclusion, QRewrite, QRewritten) :-
   % Agda instantiations of main and side premises
   instantiate(Side, SideVars, SideTerm),
   instantiate(Main, MainVars, MainTerm),
-  format("rw ~@ (λ x → ~@) ~@\n", [
+  format("rw ~@ (λ vampire_x → ~@) ~@\n", [
     agda_symmetric(SideTerm, EquationLR),
     agda(Context),
     agda_symmetric(MainTerm, RewriteLR)
@@ -130,15 +132,33 @@ Prove positive statements forwards, from the axioms.
 */
 % axiom
 forward(Conclusion, Formula, file(_, Original)) =>
-  agda_type(Conclusion, Formula),
-  format("  ~w = ~w\n", [Conclusion, Original]).
+  agda_prefix(Conclusion, Formula),
+  quantified(Formula, Vars, _),
+  format("maybe_sym (~w~@)\n", [Original, agda_var_list(Vars)]).
+% CNF (but assume UEQ so should just be a variant)
+forward(Conclusion, QFormula, inference(cnf_transformation, _, [Parent])) =>
+  forward_if_not_already(Parent),
+  agda_prefix(Conclusion, QFormula),
+  input(Parent, _, QVariant, _),
+  quantified(QFormula, _, Formula),
+  quantified(QVariant, Ys, Formula),
+  format("~w~@\n", [Parent, agda_var_list(Ys)]).
+
 % rewrite rules
 forward(Conclusion, _, inference(forward_demodulation, _, [Main, Side])) =>
   forward_rewrite(Main, Side, Conclusion).
 forward(Conclusion, _, inference(superposition, _, [Main, Side])) =>
   forward_rewrite(Main, Side, Conclusion).
+% simple rules
+forward(Conclusion, Formula, inference(Trivial, _, [Parent])),
+(Trivial = rectify ; Trivial = flattening) =>
+  forward_if_not_already(Parent),
+  agda_type(Conclusion, Formula),
+  format("  ~w = ~w\n", [Conclusion, Parent]).
 % other
-forward(Conclusion, Formula, Info) => todo([forward, Conclusion, Formula, Info]).
+forward(Conclusion, Formula, Info) =>
+  agda_prefix(Conclusion, Formula),
+  todo([forward, Conclusion, Formula, Info]).
 
 % invoke forward if we didn't already prove Name
 forward_if_not_already(Name) :- proven(Name), !.
@@ -148,6 +168,7 @@ forward_if_not_already(Name) :-
   assert(proven(Name)).
 
 strip_negation(L != R, L = R) :- !.
+strip_negation(~L, L) :- !.
 strip_negation(F, F).
 
 /*
@@ -180,6 +201,14 @@ backward_rewrite(Main, Side, Conclusion) :-
 Chase negative statements backwards, from falsum to the conjecture.
 */
 backward(_, file(_, _)) => true.
+backward(_, inference(negated_conjecture, _, _)) => true.
+backward(Conclusion, inference(Trivial, _, [Parent])),
+(Trivial = cnf_transformation ; Trivial = flattening) =>
+  input(Parent, _, NFormula, Inference),
+  strip_negation(NFormula, Formula),
+  agda_prefix(Parent, Formula),
+  format("~w\n", Conclusion),
+  backward(Parent, Inference).
 % rewrite rules
 backward(Conclusion, inference(forward_demodulation, _, [Main, Side])) =>
   backward_rewrite(Conclusion, Side, Main).
@@ -201,7 +230,7 @@ falsum(inference(trivial_inequality_removal, _, [Main])) => refl(Main).
 main :-
   load_all,
   input(Conj, negated_conjecture, _, _),
-  format("~w where \n", [Conj]),
+  format("maybe_sym ~w where\n", [Conj]),
   input(_, _, $false, Inference),
   falsum(Inference).
 
