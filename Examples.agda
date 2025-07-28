@@ -1,6 +1,6 @@
-open import Data.Nat
 open import Data.List
 open import Data.String using (String)
+open import Text.Printf
 open import Relation.Binary.PropositionalEquality hiding ([_])
 
 open import Extract
@@ -10,6 +10,7 @@ infixl 10 _⊡_
 _⊡_ = trans
 
 module TestLiterals where
+  open import Data.Nat
   foo : ℕ → ℕ
   foo x = x + 5
 
@@ -23,6 +24,7 @@ module TestLiterals where
                    ++ [ kgoal foo-goal ])
 
 module TestNatProperties where
+  open import Data.Nat
   
   postulate
     -- This is a list of that Vampire can prove
@@ -50,7 +52,7 @@ module TestNatProperties where
   -- This looks very promising
 
 module TestNatDiv where
-
+  open import Data.Nat
   open import Data.Nat.DivMod
   -- This is the file where all the proofs about
   -- division are defined manually.
@@ -103,3 +105,49 @@ module Group where
                    ++ [ kgoal comm ])
 
 
+module Reals where
+  open import Data.Nat using (zero; suc; ℕ)
+  import Algebra.Structures as AlgebraStructures
+  import Algebra.Definitions as AlgebraDefinitions
+
+  postulate
+    ℝ : Set
+
+  open AlgebraStructures  {A = ℝ} _≡_
+  open AlgebraDefinitions {A = ℝ} _≡_
+
+  postulate
+    π     : ℝ
+    _+_   : ℝ → ℝ → ℝ
+    _*_   : ℝ → ℝ → ℝ
+    fromℕ : ℕ → ℝ
+    -_    : ℝ → ℝ
+
+  𝟘 = fromℕ 0
+  𝟙 = fromℕ 1
+
+  postulate
+    -- We can use standard definitions, which is good!
+    comm-ring : IsCommutativeRing _+_ _*_ -_ 𝟘 𝟙
+
+    -- We have to decide how do we pass these things.
+    inv : (x : ℝ) → x ≢ 𝟘 → ℝ 
+
+  -- Goal
+  postulate
+    test : ∀ x → x * 𝟙 ≡ x
+  open IsCommutativeRing comm-ring public
+
+  ex : String
+  ex = print-prog ([ kdata ℕ ]
+                   --++ [ kfun-ty _+_ ] 
+                   ++ [ kfun-ty _*_ ]
+                   ++ [ kfun-ty fromℕ ] 
+                   ++ [ kthm *-comm ]
+                   ++ [ kthm *-comm ]
+                   ++ [ kthm *-identityˡ ]
+                   ++ [ kgoal test ])
+
+  -- Stupid bug, see https://github.com/agda/agda/issues/8034
+  WTF??? : getname *-identityˡ ≡ getname +-identityˡ
+  WTF??? = _≡_.refl

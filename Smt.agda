@@ -25,6 +25,10 @@ Prog = List Smt
 print-binders : List Binder → String
 print-binders = S.intersperse " " ∘ L.map (λ (n , ty) → printf "(%s %s)" n ty)
 
+-- Turn binders into constant declaraions
+binders-const : List Binder → String
+binders-const = S.intersperse "\n" ∘ L.map (λ (n , ty) → printf "(declare-const %s %s)" n ty)
+
 print-arg : Arg → String
 print-arg (n , bs) = printf "(%s %s)" n (print-binders bs)
 
@@ -49,7 +53,7 @@ print-smt (dec-fun name args ty)
 print-smt (assert name vars body) 
   = printf "(assert (! (forall (%s) %s) :named %s))" (print-binders vars) (print-exp body) name
 print-smt (assert-not name vars body) 
-  = printf "(assert-not (! (forall (%s) %s) :named %s))" (print-binders vars) (print-exp body) name
+  = printf "%s\n(assert-not (! %s :named %s))" (binders-const vars) (print-exp body) name
 
 print-prog : Prog → String
 print-prog = S.intersperse "\n" ∘ L.map print-smt

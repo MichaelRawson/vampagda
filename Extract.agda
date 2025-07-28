@@ -172,7 +172,7 @@ macro
   kdata n a = getDefinition n >>= extract-data (showName n) >>= quoteTC >>= unify a
 
   kfun-ty : Name → Term → TC ⊤
-  kfun-ty n a = getType n >>= extract-fun-ty (showName n) >>= quoteTC >>= unify a
+  kfun-ty n a = getType n >>= normalise >>= extract-fun-ty (showName n) >>= quoteTC >>= unify a
 
   kfun-cl : Name → Term → TC ⊤
   kfun-cl n a = do
@@ -181,16 +181,20 @@ macro
     quoteTC l >>= unify a
 
   kgoal : Name → Term → TC ⊤
-  kgoal n a = getType n >>= extract-goal (showName n) >>= quoteTC >>= unify a
+  kgoal n a = getType n >>= normalise >>= extract-goal (showName n) >>= quoteTC >>= unify a
 
   kthm : Name → Term → TC ⊤
-  kthm n a = getType n >>= extract-thm (showName n) >>= quoteTC >>= unify a
+  kthm n a = getType n >>= normalise >>= extract-thm (showName n) >>= quoteTC >>= unify a
 
   getty : Name → Term → TC ⊤
-  getty n a = getType n >>= quoteTC >>= unify a
+  getty n a = getType n >>= normalise >>= quoteTC >>= unify a
 
   getdef : Name → Term → TC ⊤
   getdef n a = getDefinition n >>= quoteTC >>= unify a
+
+  getname : Name → Term → TC ⊤
+  getname n a = return (Agda.Builtin.Reflection.primShowQName n) >>= quoteTC >>= unify a
+
 
   kfun : Name → Term → TC ⊤
   kfun n a = do
