@@ -47,19 +47,6 @@ mapM f (x ∷ xs) = do
   return (fx ∷ fxs)
 
 
-data N : Set where
-  z : N
-  s : N → N
-
-plus : N → N → N
-plus z b = b
-plus (s a) b = s (plus a b)
-
-thm : ∀ a b → plus a (s b) ≡ s (plus a b)
-thm z b = refl
-thm (s a) b = cong s (thm a b)
-
-
 -- FIXME: this is incredibly simplified for now.
 fun-args-ret : Type → List Binder → TC (List Binder × Ty)
 fun-args-ret (def t []) l = return (l , showName t)
@@ -157,13 +144,15 @@ thm-args-ret _ _ =
 
 extract-goal : (n : String) (ty : Type) → TC Smt
 extract-goal n ty = do
+  -- Reversed context!
   as , r ← thm-args-ret ty []
-  return (assert-not n as r)
+  return (assert-not n (L.reverse as) r)
 
 extract-thm : (n : String) (ty : Type) → TC Smt
 extract-thm n ty = do
+  -- Reversed context!
   as , r ← thm-args-ret ty []
-  return (assert n as r)
+  return (assert n (L.reverse as) r)
 
 
 
@@ -204,6 +193,33 @@ macro
     quoteTC (ty ∷ cl) >>= unify a
 
 module Test where
+  data N : Set where
+    z : N
+    s : N → N
+  
+  plus : N → N → N
+  plus z b = b
+  plus (s a) b = s (plus a b)
+  
+  thm : ∀ a b → plus a (s b) ≡ s (plus a b)
+  thm z b = refl
+  thm (s a) b = cong s (thm a b)
+
   
   plus-smts : String
   plus-smts = print-prog (kdata N ∷ kfun plus L.++ [ kgoal thm ])
+
+  postulate
+    R : Set
+    +-assoc : (x y z : R) → x ≡ x
+    
+  -- This ensures that the context is in the right order
+  _ : print-prog ([ kthm +-assoc ])
+      ≡ "(assert (! (forall ((x Extract.Test.R) (y Extract.Test.R) (z Extract.Test.R)) (= x x)) :named Extract.Test.+-assoc))"
+  _ = refl
+
+  _ : print-prog ([ kgoal +-assoc ])
+      ≡ "(declare-const x Extract.Test.R)\n(declare-const y Extract.Test.R)\n(declare-const z Extract.Test.R)\n(assert-not (! (= x x) :named Extract.Test.+-assoc))"
+  _ = refl
+
+  
