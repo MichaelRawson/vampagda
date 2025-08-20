@@ -1,44 +1,40 @@
 :- consult(tptp).
-:- dynamic(input/4).
-:- dynamic(proven/1).
+:- dynamic(step/5).
 
-agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
-agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
-agda(X : _) => format("~@", [agda(X)]).
-% variables should be bound with numbervars first
-agda('$VAR'(N)) => format("x~d", [N]).
-agda(T), nonvar(T) =>
-  T =.. [F|Args],
-  format("(~w~@)", [F, maplist(space_then_agda, Args)]).
+/********************************************************************************
+ * utility predicates
+ ********************************************************************************/
 
-space_then_agda(T) :- format(" ~@", [agda(T)]).
+% is a formula positive?
+% assumes no double-negations
+positive(!_: F) => positive(F).
+positive(~_) => false.
+positive(_ != _) => false.
+positive(_ = _) => true.
+positive($false) => false.
 
-agda_symmetric(T, lr) :- agda(T).
-agda_symmetric(T, rl) :- agda(sym(T)).
+% consider both orientations of an equation on backtracking
+symmetric(L = R, L = R, Premise, Premise).
+symmetric(L = R, R = L, Premise, sym(Premise)).
 
-% output Agda type-decl "Name : Formula"
-% also canonically number variables in Formula
-agda_type(Name, Formula) :-
-  numbervars(Formula, 0, _),
-  format("  ~w : ~@\n", [Name, agda(Formula)]).
+% strip sort annotations from a variable
+ignore_sort(X : _, Y) => X = Y.
+ignore_sort(X, Y) => X = Y.
 
-% invoke agda_type, then print "Name x y z ... = " ready for a proof term
-agda_prefix(Name, F) :-
-  agda_type(Name, F),
-  quantified(F, Xs, _),
-  format("  ~w~@ = ", [Name, maplist(space_then_agda, Xs)]).
+% strip negation from a formula
+ignore_negation(L != R, L = R) :- !.
+ignore_negation(~L, L) :- !.
+ignore_negation(F, F).
 
-
-% leave a hole for when we goofed
-todo(X) :- format("? -- ~w\n", [X]).
+% decompose a universal quantifier
+universal(!Xs : F, Ys, F) :- !, maplist(ignore_sort, Xs, Ys).
+universal(F, [], F).
 
 /*
-replace(From, To, S, T, C)
-
 Is it possible to make S into T by rewriting From into To?
 T is assumed to be ground (as a result of numbervars).
 C is a 'context' i.e. S, with holes punched in it where a rewrite happens.
-'❌' marks the spot.
+'❌' marks the spot in C.
 */
 % S is the same as T here
 replace(_, _, T, T, T).
@@ -63,213 +59,157 @@ replace_all(From, To, [S|Ss], [T|Ts], [C|Cs]) :-
   replace(From, To, S, T, C),
   replace_all(From, To, Ss, Ts, Cs).
 
-instantiate(Premise, Terms, Result) :-
-  term_variables(Terms, Vars),
+
+/********************************************************************************
+ * Agda printing routines
+ ********************************************************************************/
+
+% print agda terms
+% special-case equations
+agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
+% variables should be bound with Prolog numbervars first
+agda('$VAR'(N)) => format("x~d", [N]).
+% general terms
+agda(T), nonvar(T) =>
+  T =.. [F|Args],
+  format("(~w~@)", [F, maplist(space_then_agda, Args)]).
+
+space_then_agda(T) :- format(" ~@", [agda(T)]).
+
+% output Agda type-decl "Name : Formula"
+% also canonically number variables in Formula
+agda_type(Name, [], F) :- format("  ~w : ~@\n", [Name, agda(F)]).
+agda_type(Name, Xs, F) :-
+  numbervars(Xs, 0, _),
+  format("  ~w : ∀~@ → ~@\n", [Name, maplist(space_then_agda, Xs), agda(F)]).
+
+% invoke agda_type, then print "Name x y z ... = " ready for a proof term
+agda_prefix(Name, Xs, F) :-
+  agda_type(Name, Xs, F),
+  format("  ~w~@ = ", [Name, maplist(space_then_agda, Xs)]).
+
+% use an existing Agda lemma
+% any remaining Prolog variables are dont-cares but need to be inhabited
+agda_premise(Premise) :-
+  term_variables(Premise, Vars),
   maplist(=(inhabit), Vars),
-  Result =.. [Premise|Terms].
+  agda(Premise).
 
 /*
-Print the Agda proof term for a rewrite step, specially handling some cases.
-
+Print the Agda proof term for a rewrite step.
+Might specially handle some cases in future.
 */
-rw(Side, FlipSide, Main, FlipMain, L = R) :-
-  format("rw (λ ❌ → ~@) (λ ❌ → ~@) ~@ ~@\n", [
+agda_rw(L = R, Side, Main) :-
+  format("rw (λ ❌ → ~@) (λ ❌ → ~@) ~@ ~@", [
     agda(L), agda(R),
-    agda_symmetric(Main, FlipMain),
-    agda_symmetric(Side, FlipSide)
+    agda_premise(Main),
+    agda_premise(Side)
   ]).
 
+/********************************************************************************
+ * proof rotation: convert a backwards proof into a forwards proof
+ ********************************************************************************/
+
+% assert a 'step' tuple into the Prolog database
+% the order of assertions should be a topological sort of the proof DAG
+assert_step(Name, Formula, Rule, Premises) :-
+  universal(Formula, Xs, F),
+  assert(step(Name, Xs, F, Rule, Premises)).
+assert_step(Name, Formula, inference(Rule, _, Premises)) :- assert_step(Name, Formula, Rule, Premises).
+assert_step(Name, Formula, file(_, Premise)) :- assert_step(Name, Formula, given, Premise).
+
+% Name is obtained by forward reasoning
+forward_step(Name, Formula, Inference) :-
+  input(Name, Role, Formula, Inference),
+  Role \== conjecture,
+  positive(Formula).
+
 /*
-Produce an Agda proof term for a rewrite step.
+ * Turn inferences of the form
+ *
+ * ~F    G1, G2, ... Gn
+ * --------------------
+ *        ~F'
+ *
+ * into a "forward" inference of the form
+ *
+ * F'    G1, G2, ... Gn
+ * --------------------
+ *        F
+ */
+rotate_proof([Goal], file(_, _), Goal) :- !.
+rotate_proof([Goal], inference(negated_conjecture, _, _), Goal) :- !.
+rotate_proof(Parent, inference(Rule, _, Premises1), Goal) :-
+  % there should be exactly one negative premise, find it...
+  select(Name2, Premises1, Rest),
+  input(Name2, _, Formula2, Inference2),
+  \+positive(Formula2),
+  !,
+  % ...got it, now continue
+  append(Parent, Rest, Premises2),
+  ignore_negation(Formula2, F),
+  assert_step(Name2, F, Rule, Premises2),
+  rotate_proof([Name2], Inference2, Goal).
 
-s[l] = t[l]    l = r
---------------------
-   s[r] = t[r]
+% rotate the proof held in the Prolog database and unify Goal with the name of the goal
+rotate_proof(Goal) :-
+  % forward steps first
+  forall(forward_step(Name, Formula, Inference), assert_step(Name, Formula, Inference)),
+  % find root of refutation
+  input(_, _, $false, Inference),
+  % chase it back up to the goal
+  rotate_proof([], Inference, Goal).
 
-modulo some unification - luckily, Prolog does that bit for us.
+/********************************************************************************
+ * proof printing using the step tuples in the database
+ ********************************************************************************/
 
-Main - the name of the premise that will be rewritten
-Side - the name of the premise that will do the rewriting
-Conclusion - the name of the present goal
-QRewrite - the (quantified) formula corresponding to Main
-QRewritten - the (quantified) formula corresponding to Conclusion
+immediate_from_parent(cnf_transformation).
+immediate_from_parent(flattening).
+immediate_from_parent(subsumption_resolution).
 
-NB for backward rewrites, the proof DAG is rotated, so neither
-input(Main, _, QRewrite, _).
-nor
-input(Conclusion, _, QRewritten, _).
-hold.
-*/
-rewrite(Main, Side, Conclusion, QRewrite, QRewritten) :-
-  agda_prefix(Conclusion, QRewritten),
-  input(Side, _, QEquation, _),
-  quantified(QRewrite, MainVars, Rewrite),
-  quantified(QRewritten, _, Rewritten),
-  quantified(QEquation, SideVars, Equation),
+superposition(superposition).
+superposition(forward_demodulation).
+superposition(backward_demodulation).
+
+print_step(Vars, _, given, Given) =>
+  format("maybe_sym (~w~@)", [Given, maplist(space_then_agda, Vars)]).
+print_step(_, F, Rule, [Main]), immediate_from_parent(Rule) =>
+  step(Main, Vars, F, _, _),
+  Premise =.. [Main|Vars],
+  agda_premise(Premise).
+print_step(_, _, immediate_from_parent_inequality_removal, []) => format("refl").
+print_step(_, Rewritten, Rule, [Main, Side]), superposition(Rule) =>
+  step(Main, MainVars, Rewrite, _, _),
+  step(Side, SideVars, Equation, _, _),
+  SidePremise =.. [Side|SideVars],
+  MainPremise =.. [Main|MainVars],
   % consider both orientations of main and side premises...
-  symmetric(Equation, From = To, EquationLR),
-  symmetric(Rewrite, Rewrite2, RewriteLR),
-  % ...and work out how to do the replacement unification, by search
-  replace(From, To, Rewrite2, Rewritten, Context),
+  symmetric(Equation, From = To, SidePremise, SideSym),
+  symmetric(Rewrite, In, MainPremise, MainSym),
+  % ...and work out how to do the replacement
+  replace(From, To, In, Rewritten, Context),
   % when we get here, cut!
   % we don't care how it was rewritten, just that it was
   !,
-  % Agda instantiations of main and side premises
-  instantiate(Side, SideVars, SideTerm),
-  instantiate(Main, MainVars, MainTerm),
-  rw(SideTerm, EquationLR, MainTerm, RewriteLR, Context).
+  agda_rw(Context, SideSym, MainSym).
+print_step(_, _, Rule, Premises) =>
+  % leave a hole for when we goofed
+  format("? -- ~w ~w", [Rule, Premises]).
 
-/*
-Perform a forward rewrite step with positive equations.
-
-First, recursively prove main/side premises, then invoke rewrite.
-*/
-forward_rewrite(Main, Side, Conclusion) :-
-  forward_if_not_already(Side),
-  forward_if_not_already(Main),
-  input(Conclusion, _, Rewritten, _),
-  input(Main, _, Rewrite, _),
-  rewrite(Main, Side, Conclusion, Rewrite, Rewritten).
-
-/*
-trivial rules:
-- rectification
-- flattening
-*/
-forward_trivial(Conclusion, Formula, Parent) :-
-  forward_if_not_already(Parent),
-  agda_type(Conclusion, Formula),
-  format("  ~w = ~w\n", [Conclusion, Parent]).
-
-/*
-Prove positive statements forwards, from the axioms.
-*/
-% axiom
-forward(Conclusion, Formula, file(_, Original)) =>
-  agda_prefix(Conclusion, Formula),
-  quantified(Formula, Vars, _),
-  format("maybe_sym (~w~@)\n", [Original, maplist(space_then_agda, Vars)]).
-% CNF (but assume UEQ so should just be a variant)
-forward(Conclusion, QFormula, inference(cnf_transformation, _, [Parent])) =>
-  forward_if_not_already(Parent),
-  agda_prefix(Conclusion, QFormula),
-  input(Parent, _, QVariant, _),
-  quantified(QFormula, _, Formula),
-  quantified(QVariant, Ys, Formula),
-  format("~w~@\n", [Parent, maplist(space_then_agda, Ys)]).
-% rewrite rules
-forward(Conclusion, _, inference(forward_demodulation, _, [Main, Side])) =>
-  forward_rewrite(Main, Side, Conclusion).
-forward(Conclusion, _, inference(superposition, _, [Main, Side])) =>
-  forward_rewrite(Main, Side, Conclusion).
-% trivial rules
-forward(Conclusion, Formula, inference(rectify, _, [Parent])) =>
-  forward_trivial(Conclusion, Formula, Parent).
-forward(Conclusion, Formula, inference(flattening, _, [Parent])) =>
-  forward_trivial(Conclusion, Formula, Parent).
-% other
-forward(Conclusion, Formula, Info) =>
-  agda_prefix(Conclusion, Formula),
-  todo([forward, Conclusion, Formula, Info]).
-
-% invoke forward if we didn't already prove Name
-forward_if_not_already(Name) :- proven(Name), !.
-forward_if_not_already(Name) :-
-  input(Name, _, Formula, Info),
-  forward(Name, Formula, Info),
-  assert(proven(Name)).
-
-strip_negation(L != R, L = R) :- !.
-strip_negation(~L, L) :- !.
-strip_negation(F, F).
-
-/*
-Perform a backward rewrite step:
-
-From Vampire's perspective:
-
-s[l] != t[l]      l = r
------------------------
-      s[r] != t[r]
-
-From Agda's perspective:
-
-s[r] = t[r]       l = r
------------------------
-      s[l] = t[l]
-
-First, prove the side premise, then invoke rewrite, then recursively show the main premise.
-*/
-backward_rewrite(Main, Side, Conclusion) :-
-  forward_if_not_already(Side),
-  input(Conclusion, _, Rewritten_, Inference),
-  strip_negation(Rewritten_, Rewritten),
-  input(Main, _, Rewrite_, _),
-  strip_negation(Rewrite_, Rewrite),
-  rewrite(Main, Side, Conclusion, Rewrite, Rewritten),
-  backward(Conclusion, Inference).
-
-/*
-trivial rules:
-- flattening (nothing to do, already in CNF)
-- CNF transformation (nothing to do, already in CNF and ground)
-*/
-backward_trivial(Conclusion, Parent) :-
-  input(Parent, _, NFormula, Inference),
-  strip_negation(NFormula, Formula),
-  agda_prefix(Parent, Formula),
-  format("~w\n", Conclusion),
-  backward(Parent, Inference).
-
-/*
-Chase negative statements backwards, from falsum to the conjecture.
-*/
-backward(_, file(_, _)) => true.
-backward(_, inference(negated_conjecture, _, _)) => true.
-% trivial rules
-backward(Conclusion, inference(cnf_transformation, _, [Parent])) =>
-  backward_trivial(Conclusion, Parent).
-backward(Conclusion, inference(flattening, _, [Parent])) =>
-  backward_trivial(Conclusion, Parent).
-% rewrite rules
-backward(Conclusion, inference(forward_demodulation, _, [Main, Side])) =>
-  backward_rewrite(Conclusion, Side, Main).
-backward(Conclusion, inference(superposition, _, [Main, Side])) =>
-  backward_rewrite(Conclusion, Side, Main).
-backward(Conclusion, Inference) => todo([todo_backward, Conclusion, Inference]).
-
-% transform refuting t != t into a proof of t = t
-refl(Name) :-
-  input(Name, _, NFormula, Inference),
-  strip_negation(NFormula, Formula),
-  agda_prefix(Name, Formula),
-  format("refl\n"),
-  backward(Name, Inference).
-
-% transform refuting s != t with s = t into a proof of s = t
-falsum_by_resolution(Axiom, Goal) :-
-  forward_if_not_already(Axiom),
-  input(Goal, _, Negative, _),
-  strip_negation(Negative, Positive),
-  agda_prefix(Goal, Positive),
-  input(Axiom, _, QEquation, _),
-  quantified(QEquation, Xs, Equation),
-  symmetric(Equation, Positive, Flip),
-  instantiate(Axiom, Xs, Result),
-  format("~@\n", [agda_symmetric(Result, Flip)]).
-
-% start at $false and work backwards
-falsum(inference(trivial_inequality_removal, _, [Main])) :- refl(Main).
-falsum(inference(subsumption_resolution, _, [P1, P2])) :-
-  input(P1, _, F1, _),
-  input(P2, _, F2, _),
-  (positive(F1), falsum_by_resolution(P1, P2) ; positive(F2), falsum_by_resolution(P2, P1)).
+print_step(Name, Vars, Formula, Rule, Premises) :-
+  agda_prefix(Name, Vars, Formula),
+  print_step(Vars, Formula, Rule, Premises),
+  nl.
 
 main :-
+  % load the proof into `input` tuples in the Prolog database
   load_all,
-  input(Conj, negated_conjecture, _, _),
-  format("maybe_sym ~w where\n", [Conj]),
-  input(_, _, $false, Inference),
-  falsum(Inference).
+  % rotate it into a constructive proof in `step` tuples
+  rotate_proof(Goal),
+  % Goal is now the thing we want to show
+  format("maybe_sym ~w where\n", [Goal]),
+  % print every step out and justify it in the Agda "where" clause
+  forall(step(Name, Vars, Formula, Rule, Premises), print_step(Name, Vars, Formula, Rule, Premises)).
 
 :-initialization(main, main).
