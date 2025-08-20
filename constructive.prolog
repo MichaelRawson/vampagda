@@ -246,8 +246,24 @@ refl(Name) :-
   format("refl\n"),
   backward(Name, Inference).
 
+% transform refuting s != t with s = t into a proof of s = t
+falsum_by_resolution(Axiom, Goal) :-
+  forward_if_not_already(Axiom),
+  input(Goal, _, Negative, _),
+  strip_negation(Negative, Positive),
+  agda_prefix(Goal, Positive),
+  input(Axiom, _, QEquation, _),
+  quantified(QEquation, Xs, Equation),
+  symmetric(Equation, Positive, Flip),
+  instantiate(Axiom, Xs, Result),
+  format("~@\n", [agda_symmetric(Result, Flip)]).
+
 % start at $false and work backwards
-falsum(inference(trivial_inequality_removal, _, [Main])) => refl(Main).
+falsum(inference(trivial_inequality_removal, _, [Main])) :- refl(Main).
+falsum(inference(subsumption_resolution, _, [P1, P2])) :-
+  input(P1, _, F1, _),
+  input(P2, _, F2, _),
+  (positive(F1), falsum_by_resolution(P1, P2) ; positive(F2), falsum_by_resolution(P2, P1)).
 
 main :-
   load_all,

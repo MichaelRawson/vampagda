@@ -70,5 +70,9 @@ quantified(!Xs: G, Zs, F) :- !,
   append(Xss, Ys, Zs).
 quantified(F, [], F) :- !.
 
+positive(!_: F) => positive(F).
+positive(_ != _) => fail.
+positive(_ = _) => true.
+
 symmetric(From = To, From = To, lr).
 symmetric(From = To, To = From, rl).
