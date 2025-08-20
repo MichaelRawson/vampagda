@@ -1,14 +1,10 @@
-:-consult(tptp).
-:-dynamic(input/4).
-:-dynamic(proven/1).
-
-agda_var_list([]) => true.
-agda_var_list([(X : S)|Xs]) => format(" (~@ : ~@)~@", [agda(X), agda(S), agda_var_list(Xs)]).
-agda_var_list([X|Xs]) => format(" ~@~@", [agda(X), agda_var_list(Xs)]).
+:- consult(tptp).
+:- dynamic(input/4).
+:- dynamic(proven/1).
 
 agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
 agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
-agda(X : T) => format("(~@ : ~@)", [agda(X), agda(T)]).
+agda(X : _) => format("~@", [agda(X)]).
 % variables should be bound with numbervars first
 agda('$VAR'(N)) => format("x~d", [N]).
 agda(T), nonvar(T) =>
@@ -30,7 +26,7 @@ agda_type(Name, Formula) :-
 agda_prefix(Name, F) :-
   agda_type(Name, F),
   quantified(F, Xs, _),
-  format("  ~w~@ = ", [Name, agda_var_list(Xs)]).
+  format("  ~w~@ = ", [Name, maplist(space_then_agda, Xs)]).
 
 
 % leave a hole for when we goofed
@@ -41,12 +37,13 @@ replace(From, To, S, T, C)
 
 Is it possible to make S into T by rewriting From into To?
 T is assumed to be ground (as a result of numbervars).
-C is a 'context': S, with holes punched in it where a rewrite happens - 'x' marks the spot.
+C is a 'context' i.e. S, with holes punched in it where a rewrite happens.
+'❌' marks the spot.
 */
 % S is the same as T here
 replace(_, _, T, T, T).
 % rewrite
-replace(From, T, S, T, vampire_x) :-
+replace(From, T, S, T, ❌) :-
   % we don't need to rewrite below variables
   nonvar(S),
   unify_with_occurs_check(From, S).
@@ -70,6 +67,17 @@ instantiate(Premise, Terms, Result) :-
   term_variables(Terms, Vars),
   maplist(=(inhabit), Vars),
   Result =.. [Premise|Terms].
+
+/*
+Print the Agda proof term for a rewrite step, specially handling some cases.
+
+*/
+rw(Side, FlipSide, Main, FlipMain, L = R) :-
+  format("rw (λ ❌ → ~@) (λ ❌ → ~@) ~@ ~@\n", [
+    agda(L), agda(R),
+    agda_symmetric(Main, FlipMain),
+    agda_symmetric(Side, FlipSide)
+  ]).
 
 /*
 Produce an Agda proof term for a rewrite step.
@@ -109,11 +117,7 @@ rewrite(Main, Side, Conclusion, QRewrite, QRewritten) :-
   % Agda instantiations of main and side premises
   instantiate(Side, SideVars, SideTerm),
   instantiate(Main, MainVars, MainTerm),
-  format("rw ~@ (λ vampire_x → ~@) ~@\n", [
-    agda_symmetric(SideTerm, EquationLR),
-    agda(Context),
-    agda_symmetric(MainTerm, RewriteLR)
-  ]).
+  rw(SideTerm, EquationLR, MainTerm, RewriteLR, Context).
 
 /*
 Perform a forward rewrite step with positive equations.
@@ -128,13 +132,23 @@ forward_rewrite(Main, Side, Conclusion) :-
   rewrite(Main, Side, Conclusion, Rewrite, Rewritten).
 
 /*
+trivial rules:
+- rectification
+- flattening
+*/
+forward_trivial(Conclusion, Formula, Parent) :-
+  forward_if_not_already(Parent),
+  agda_type(Conclusion, Formula),
+  format("  ~w = ~w\n", [Conclusion, Parent]).
+
+/*
 Prove positive statements forwards, from the axioms.
 */
 % axiom
 forward(Conclusion, Formula, file(_, Original)) =>
   agda_prefix(Conclusion, Formula),
   quantified(Formula, Vars, _),
-  format("maybe_sym (~w~@)\n", [Original, agda_var_list(Vars)]).
+  format("maybe_sym (~w~@)\n", [Original, maplist(space_then_agda, Vars)]).
 % CNF (but assume UEQ so should just be a variant)
 forward(Conclusion, QFormula, inference(cnf_transformation, _, [Parent])) =>
   forward_if_not_already(Parent),
@@ -142,19 +156,17 @@ forward(Conclusion, QFormula, inference(cnf_transformation, _, [Parent])) =>
   input(Parent, _, QVariant, _),
   quantified(QFormula, _, Formula),
   quantified(QVariant, Ys, Formula),
-  format("~w~@\n", [Parent, agda_var_list(Ys)]).
-
+  format("~w~@\n", [Parent, maplist(space_then_agda, Ys)]).
 % rewrite rules
 forward(Conclusion, _, inference(forward_demodulation, _, [Main, Side])) =>
   forward_rewrite(Main, Side, Conclusion).
 forward(Conclusion, _, inference(superposition, _, [Main, Side])) =>
   forward_rewrite(Main, Side, Conclusion).
-% simple rules
-forward(Conclusion, Formula, inference(Trivial, _, [Parent])),
-(Trivial = rectify ; Trivial = flattening) =>
-  forward_if_not_already(Parent),
-  agda_type(Conclusion, Formula),
-  format("  ~w = ~w\n", [Conclusion, Parent]).
+% trivial rules
+forward(Conclusion, Formula, inference(rectify, _, [Parent])) =>
+  forward_trivial(Conclusion, Formula, Parent).
+forward(Conclusion, Formula, inference(flattening, _, [Parent])) =>
+  forward_trivial(Conclusion, Formula, Parent).
 % other
 forward(Conclusion, Formula, Info) =>
   agda_prefix(Conclusion, Formula),
@@ -198,17 +210,27 @@ backward_rewrite(Main, Side, Conclusion) :-
   backward(Conclusion, Inference).
 
 /*
-Chase negative statements backwards, from falsum to the conjecture.
+trivial rules:
+- flattening (nothing to do, already in CNF)
+- CNF transformation (nothing to do, already in CNF and ground)
 */
-backward(_, file(_, _)) => true.
-backward(_, inference(negated_conjecture, _, _)) => true.
-backward(Conclusion, inference(Trivial, _, [Parent])),
-(Trivial = cnf_transformation ; Trivial = flattening) =>
+backward_trivial(Conclusion, Parent) :-
   input(Parent, _, NFormula, Inference),
   strip_negation(NFormula, Formula),
   agda_prefix(Parent, Formula),
   format("~w\n", Conclusion),
   backward(Parent, Inference).
+
+/*
+Chase negative statements backwards, from falsum to the conjecture.
+*/
+backward(_, file(_, _)) => true.
+backward(_, inference(negated_conjecture, _, _)) => true.
+% trivial rules
+backward(Conclusion, inference(cnf_transformation, _, [Parent])) =>
+  backward_trivial(Conclusion, Parent).
+backward(Conclusion, inference(flattening, _, [Parent])) =>
+  backward_trivial(Conclusion, Parent).
 % rewrite rules
 backward(Conclusion, inference(forward_demodulation, _, [Main, Side])) =>
   backward_rewrite(Conclusion, Side, Main).

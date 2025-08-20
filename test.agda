@@ -1,10 +1,18 @@
-import Examples
-open Examples.Group
 open import Relation.Binary.PropositionalEquality
-open import Data.Empty using (⊥)
 
-rw : ∀ {A : Set} {l r : A} → l ≡ r → ∀ (C : A → Set) → C l → C r
-rw refl _ cl = cl
+postulate
+  X : Set
+  mul : X → X → X
+  eps : X
+
+  assoc : ∀ x y z → mul (mul x y) z ≡ mul x (mul y z) 
+  idl : ∀ x → mul eps x ≡ x
+  sq : ∀ x → mul x x ≡ eps
+
+  comm : ∀ x y → mul x y ≡ mul y x
+
+rw : ∀ {X Y : Set} (F G : X → Y) {l r : X} → F l ≡ G l → l ≡ r → F r ≡ G r
+rw F G p q = trans (cong F (sym q)) (trans p (cong G q))
 
 record MaybeSym (A B : Set) : Set where
   field
@@ -18,41 +26,39 @@ instance
   NoSym = record {maybe_sym = λ x → x}
 
 -- Vampire-generated
-constructive : ∀ x y → mul x y ≡ mul y x
-constructive x y = maybe_sym f5 where
-  f108 : (Examples.Group.mul (x) (y)) ≡ (Examples.Group.mul (x) (y))
-  f108 = refl
-  f3 : ∀ (x0 : (Examples.Group.X)) → (Examples.Group.eps) ≡ (Examples.Group.mul x0 x0)
-  f3 x0 = maybe_sym (Examples.Group.sq x0)
-  f10 : ∀ (x0 : (Examples.Group.X)) → (Examples.Group.eps) ≡ (Examples.Group.mul x0 x0)
-  f10 x0 = f3 x0
-  f2 : ∀ (x0 : (Examples.Group.X)) → (Examples.Group.mul (Examples.Group.eps) x0) ≡ x0
-  f2 x0 = maybe_sym (Examples.Group.idl x0)
-  f9 : ∀ (x0 : (Examples.Group.X)) → (Examples.Group.mul (Examples.Group.eps) x0) ≡ x0
-  f9 x0 = f2 x0
-  f1 : ∀ (x0 : (Examples.Group.X)) → ∀ (x1 : (Examples.Group.X)) → ∀ (x2 : (Examples.Group.X)) → (Examples.Group.mul (Examples.Group.mul x0 x1) x2) ≡ (Examples.Group.mul x0 (Examples.Group.mul x1 x2))
-  f1 x0 x1 x2 = maybe_sym (Examples.Group.assoc x0 x1 x2)
-  f6 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) (x2 : (Examples.Group.X)) → (Examples.Group.mul (Examples.Group.mul x0 x1) x2) ≡ (Examples.Group.mul x0 (Examples.Group.mul x1 x2))
-  f6 = f1
-  f8 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) (x2 : (Examples.Group.X)) → (Examples.Group.mul (Examples.Group.mul x1 x2) x0) ≡ (Examples.Group.mul x1 (Examples.Group.mul x2 x0))
-  f8 x0 x1 x2 = f6 x1 x2 x0
-  f13 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) → (Examples.Group.mul x0 (Examples.Group.mul x0 x1)) ≡ (Examples.Group.mul (Examples.Group.eps) x1)
-  f13 x0 x1 = rw (sym (f10 x0)) (λ vampire_x → (Examples.Group.mul x0 (Examples.Group.mul x0 x1)) ≡ (Examples.Group.mul (vampire_x) x1)) (sym (f8 x1 x0 x0))
-  f18 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) → (Examples.Group.mul x0 (Examples.Group.mul x0 x1)) ≡ x1
-  f18 x0 x1 = rw (f9 x1) (λ vampire_x → (Examples.Group.mul x0 (Examples.Group.mul x0 x1)) ≡ (vampire_x)) (f13 x0 x1)
-  f21 : ∀ (x0 : (Examples.Group.X)) → (Examples.Group.mul x0 (Examples.Group.eps)) ≡ x0
-  f21 x0 = rw (sym (f10 x0)) (λ vampire_x → (Examples.Group.mul x0 (vampire_x)) ≡ x0) (f18 x0 x0)
-  f16 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) → (Examples.Group.eps) ≡ (Examples.Group.mul x0 (Examples.Group.mul x1 (Examples.Group.mul x0 x1)))
-  f16 x0 x1 = rw (f8 (Examples.Group.mul x0 x1) x0 x1) (λ vampire_x → (Examples.Group.eps) ≡ (vampire_x)) (f10 (Examples.Group.mul x0 x1))
-  f44 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) → (Examples.Group.mul x1 (Examples.Group.mul x0 x1)) ≡ (Examples.Group.mul x0 (Examples.Group.eps))
-  f44 x0 x1 = rw (sym (f16 x0 x1)) (λ vampire_x → (Examples.Group.mul x1 (Examples.Group.mul x0 x1)) ≡ (Examples.Group.mul x0 (vampire_x))) (sym (f18 x0 (Examples.Group.mul x1 (Examples.Group.mul x0 x1))))
-  f51 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) → (Examples.Group.mul x1 (Examples.Group.mul x0 x1)) ≡ x0
-  f51 x0 x1 = rw (f21 x0) (λ vampire_x → (Examples.Group.mul x1 (Examples.Group.mul x0 x1)) ≡ (vampire_x)) (f44 x0 x1)
-  f77 : ∀ (x0 : (Examples.Group.X)) (x1 : (Examples.Group.X)) → (Examples.Group.mul x0 x1) ≡ (Examples.Group.mul x1 x0)
-  f77 x0 x1 = rw (f51 x1 x0) (λ vampire_x → (Examples.Group.mul x0 (vampire_x)) ≡ (Examples.Group.mul x1 x0)) (f18 x0 (Examples.Group.mul x1 x0))
-  f11 : (Examples.Group.mul (y) (x)) ≡ (Examples.Group.mul (x) (y))
-  f11 = rw (f77 (x) (y)) (λ vampire_x → (vampire_x) ≡ (Examples.Group.mul (x) (y))) (f108)
-  f7 : (Examples.Group.mul (y) (x)) ≡ (Examples.Group.mul (x) (y))
-  f7 = f11
-  f5 : (Examples.Group.mul (y) (x)) ≡ (Examples.Group.mul (x) (y))
-  f5 = f7
+test : ∀ x y → mul x y ≡ mul y x
+test x y = maybe_sym f5 where
+  f107 : (mul (x) (y)) ≡ (mul (x) (y))
+  f107 = refl
+  f3 : ∀ x0 → (eps) ≡ (mul x0 x0)
+  f3 x0 = maybe_sym (sq x0)
+  f9 : ∀ x0 → (eps) ≡ (mul x0 x0)
+  f9 x0 = f3 x0
+  f2 : ∀ x0 → (mul (eps) x0) ≡ x0
+  f2 x0 = maybe_sym (idl x0)
+  f8 : ∀ x0 → (mul (eps) x0) ≡ x0
+  f8 x0 = f2 x0
+  f1 : ∀ x0 x1 x2 → (mul x0 (mul x1 x2)) ≡ (mul (mul x0 x1) x2)
+  f1 x0 x1 x2 = maybe_sym (assoc x0 x1 x2)
+  f7 : ∀ x0 x1 x2 → (mul x1 (mul x2 x0)) ≡ (mul (mul x1 x2) x0)
+  f7 x0 x1 x2 = f1 x1 x2 x0
+  f12 : ∀ x0 x1 → (mul x0 (mul x0 x1)) ≡ (mul (eps) x1)
+  f12 x0 x1 = rw (λ ❌ → (mul x0 (mul x0 x1))) (λ ❌ → (mul (❌) x1)) (f7 x1 x0 x0) (sym (f9 x0))
+  f17 : ∀ x0 x1 → (mul x0 (mul x0 x1)) ≡ x1
+  f17 x0 x1 = rw (λ ❌ → (mul x0 (mul x0 x1))) (λ ❌ → (❌)) (f12 x0 x1) (f8 x1)
+  f20 : ∀ x0 → (mul x0 (eps)) ≡ x0
+  f20 x0 = rw (λ ❌ → (mul x0 (❌))) (λ ❌ → x0) (f17 x0 x0) (sym (f9 x0))
+  f15 : ∀ x0 x1 → (eps) ≡ (mul x0 (mul x1 (mul x0 x1)))
+  f15 x0 x1 = rw (λ ❌ → (eps)) (λ ❌ → (❌)) (f9 (mul x0 x1)) (sym (f7 (mul x0 x1) x0 x1))
+  f43 : ∀ x0 x1 → (mul x1 (mul x0 x1)) ≡ (mul x0 (eps))
+  f43 x0 x1 = rw (λ ❌ → (mul x1 (mul x0 x1))) (λ ❌ → (mul x0 (❌))) (sym (f17 x0 (mul x1 (mul x0 x1)))) (sym (f15 x0 x1))
+  f50 : ∀ x0 x1 → (mul x1 (mul x0 x1)) ≡ x0
+  f50 x0 x1 = rw (λ ❌ → (mul x1 (mul x0 x1))) (λ ❌ → (❌)) (f43 x0 x1) (f20 x0)
+  f76 : ∀ x0 x1 → (mul x0 x1) ≡ (mul x1 x0)
+  f76 x0 x1 = rw (λ ❌ → (mul x0 (❌))) (λ ❌ → (mul x1 x0)) (f17 x0 (mul x1 x0)) (f50 x1 x0)
+  f10 : (mul (y) (x)) ≡ (mul (x) (y))
+  f10 = rw (λ ❌ → (❌)) (λ ❌ → (mul (x) (y))) (f107) (f76 (x) (y))
+  f6 : (mul (y) (x)) ≡ (mul (x) (y))
+  f6 = f10
+  f5 : (mul (y) (x)) ≡ (mul (x) (y))
+  f5 = f6
