@@ -12,9 +12,10 @@ positive(~_) => false.
 positive(_ != _) => false.
 positive(_ = _) => true.
 positive($false) => false.
+positive(_) => true.
 
-% consider both orientations of an equation on backtracking
-symmetric(L = R, L = R, Premise, Premise).
+% consider both orientations of a literal on backtracking
+symmetric(F, F, Premise, Premise).
 symmetric(L = R, R = L, Premise, sym(Premise)).
 
 % strip sort annotations from a variable
@@ -100,8 +101,15 @@ Print the Agda proof term for a rewrite step.
 Might specially handle some cases in future.
 */
 agda_rw(L = R, Side, Main) :-
+  !,
   format("rw (λ ❌ → ~@) (λ ❌ → ~@) ~@ ~@", [
     agda(L), agda(R),
+    agda_premise(Main),
+    agda_premise(Side)
+  ]).
+agda_rw(F, Side, Main) :-
+  format("rw (λ ❌ → ~@) ~@ ~@", [
+    agda(F),
     agda_premise(Main),
     agda_premise(Side)
   ]).
