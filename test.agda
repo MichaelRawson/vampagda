@@ -1,9 +1,28 @@
+{-# OPTIONS --rewriting --confluence-check #-}
 open import Relation.Binary.PropositionalEquality
 
 infixl 10 _⊡_
 _⊡_ = trans
 
 {-# DISPLAY trans = _⊡_ #-}
+
+
+-- Experiment
+-- We can try to add rewrite rules to help proof normalisation,
+-- but it is quite unreliable.
+{-# BUILTIN REWRITE _≡_ #-}
+sym-sym : {X : Set}{x y : X}{p : x ≡ y} → sym (sym p) ≡ p
+sym-sym {p = refl} = refl
+
+sym-trans : {X : Set}{x y z : X}{p : x ≡ y}{q : y ≡ z}
+          → sym (trans p q) ≡ trans (sym q) (sym p)
+sym-trans {p = refl}{q = refl} = refl
+
+
+{-# REWRITE sym-sym trans-reflʳ sym-trans sym-cong 
+            cong-id trans-assoc  #-}
+
+
 
 
 postulate
@@ -188,4 +207,23 @@ test′′ x y = maybe_sym f5 where
   f5 = (f6)
 
 
+-- If we normalise with rewrites, and manually split on
+-- the outer trans, we get something that a human would write
+test₃ : ∀ x y → mul x y ≡ mul y x
+test₃ = λ x y →
+  let
+    t1 : y ≡ mul x (mul y x)
+    t1 = sym (idl y)
+       ⊡ cong (λ z → mul z y) (sym (sq y))
+       ⊡ assoc y y y
+       ⊡ cong (mul y) (sq y)
+       ⊡ cong (mul y) (sym (sq (mul y x)) ⊡ assoc y x (mul y x))
+       ⊡ sym (assoc y y (mul x (mul y x)))
+       ⊡ cong (λ z → mul z (mul x (mul y x))) (sq y)
+       ⊡ idl (mul x (mul y x))
 
+    t2 : mul x (mul x (mul y x)) ≡ mul y x
+    t2 = sym (assoc x x (mul y x))
+       ⊡ cong (λ z → mul z (mul y x)) (sq x)
+       ⊡ idl (mul y x)
+  in cong (mul x) t1 ⊡ t2
