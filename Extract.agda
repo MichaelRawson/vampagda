@@ -10,13 +10,13 @@ open import Relation.Nullary
 open import Relation.Binary.PropositionalEquality hiding ([_])
 
 open import Data.List as L
-open import Data.String
+open import Data.String hiding (_++_)
 open import Data.Product hiding (_<*>_)
 open import Data.Maybe hiding (_>>=_)
 open import Data.Maybe.Instances
 open import Data.Nat
 open import Data.Unit
-open import Data.Bool
+open import Data.Bool as 𝔹
 open import Text.Printf
 open import Function
 open import refhelper
@@ -49,10 +49,10 @@ mapM f (x ∷ xs) = do
 
 -- FIXME: this is incredibly simplified for now.
 fun-args-ret : Type → List Binder → TC (List Binder × Ty)
-fun-args-ret (def t []) l = return (l , showName t)
+fun-args-ret (def t []) l = return (l , Smt.const (showName t))
 fun-args-ret (Π[ n ∶ arg i (def t args) ] x) l =
   -- NOTE: these names `n` might be underscores most of the time
-  fun-args-ret x ((n , showName t) ∷ l)
+  fun-args-ret x ((n , Smt.const (showName t)) ∷ l)
 fun-args-ret _ _ = 
   typeError (strErr "we assume that constructor arguments must be type definitions" ∷ [])
 
@@ -78,7 +78,7 @@ extract-fun-ty n t = do
 
 tel-binders : Telescope → List Binder → TC (List Binder)
 tel-binders [] l = return l
-tel-binders ((n , arg (arg-info v m) (def t _)) ∷ ts) l = tel-binders ts ((n , showName t) ∷ l)
+tel-binders ((n , arg (arg-info v m) (def t _)) ∷ ts) l = tel-binders ts ((n , Smt.const (showName t)) ∷ l)
 tel-binders _ _ = typeError (strErr "unexpected type in telescope" ∷ [])
 
 binders-lookup : List Binder → ℕ → TC String
@@ -129,30 +129,61 @@ extract-clauses c n (clause tel ps t ∷ cs) = do
 extract-clauses c n (absurd-clause tel ps ∷ cs) = extract-clauses c n cs
 
 
--- NOTE: this is incredibly simplified right now
--- FIXME: we can join this function with fun-args-ret
-thm-args-ret : Type → List Binder → TC (List Binder × Exp)
-thm-args-ret (def (quote _≡_) (_ ⟅∷⟆ _ ⟅∷⟆ x ⟨∷⟩ y ⟨∷⟩ [])) l = do
-  x ← extract-term l x
-  y ← extract-term l y
-  return (l , call "=" (x ∷ y ∷ []))
-thm-args-ret (Π[ n ∶ arg i (def t []) ] x) l 
-  = thm-args-ret x ((n , showName t) ∷ l)
-thm-args-ret _ _ = 
-  typeError (strErr "we assume that arguments are simple types" ∷ [])
+-- Binders are marked with "true" for variable that becomes part
+-- of forall, and it is marked with "false" when it is translated
+-- into premises within the implication, e.g.
+-- 
+--    (x : Nat) (x0 : x ≡ 0) (y : Nat) (xy : x ≡ y) → x ≡ x + y
+--
+--  returns
+--
+--   ((x, true) (x0 , false) (y, true) (xy : false))  , (= x (+ x y))
+--
+thm-args-ret : Type → List (Binder × Bool)
+              → TC (List (Binder × Bool) × Exp)
+-- Last argument, must be equality for now
+thm-args-ret (def (quote _≡_) (_ ⟅∷⟆ _ ⟅∷⟆ x ⟨∷⟩ y ⟨∷⟩ [])) bs = do
+  let bs′ = proj₁ $ unzip bs
+  x ← extract-term bs′ x
+  y ← extract-term bs′ y
+  return (bs , call "=" (x ∷ y ∷ []))
 
+thm-args-ret (Π[ n ∶ arg i (def t []) ] r) bs
+  = thm-args-ret r (((n , Smt.const (showName t)) , true) ∷ bs)
+
+thm-args-ret (Π[ n ∶ arg i (def (quote _≡_) (_ ⟅∷⟆ _ ⟅∷⟆ x ⟨∷⟩ y ⟨∷⟩ []))] r) bs = do
+  let bs′ = proj₁ $ unzip bs
+  x ← extract-term bs′ x
+  y ← extract-term bs′ y
+  let t = call "=" (x ∷ y ∷ [])
+  thm-args-ret r (((n , t) , false) ∷ bs) 
+
+thm-args-ret _ _ = 
+  typeError (strErr "we assume that arguments are simple types or equalities"  ∷ [])
+
+-- Arguments: reversed list of premises and the goal.
+-- Returns implication from premises to the goal.
+imply : List Exp → Exp → Exp
+imply [] e = e
+imply (x ∷ xs) e = imply xs (call "=>" (x ∷ e ∷ []))
 
 extract-goal : (n : String) (ty : Type) → TC Smt
 extract-goal n ty = do
   -- Reversed context!
-  as , r ← thm-args-ret ty []
-  return (assert-not n (L.reverse as) r)
+  --as , r ← thm-args-ret ty []
+  bs , r ← thm-args-ret ty []
+  let vars = proj₁ $ unzip $ filter (λ (_ , b) → b 𝔹.≟ true) bs
+  let imps = proj₁ $ unzip $ filter (λ (_ , b) → b 𝔹.≟ false) bs
+  return (assert-not n (L.reverse vars) (L.reverse imps) r)
 
 extract-thm : (n : String) (ty : Type) → TC Smt
 extract-thm n ty = do
   -- Reversed context!
-  as , r ← thm-args-ret ty []
-  return (assert n (L.reverse as) r)
+  --as , r ← thm-args-ret ty []
+  bs , r ← thm-args-ret ty []
+  let vars = proj₁ $ unzip $ filter (λ (_ , b) → b 𝔹.≟ true) bs
+  let imps = L.map proj₂ $ proj₁ $ unzip $ filter (λ (_ , b) → b 𝔹.≟ false) bs
+  return (assert n (L.reverse vars) (imply imps r))
 
 
 
@@ -197,6 +228,10 @@ module Test where
     z : N
     s : N → N
   
+  s-inj : ∀ x y → s x ≡ s y → x ≡ y
+  s-inj x y refl = refl
+
+
   plus : N → N → N
   plus z b = b
   plus (s a) b = s (plus a b)
@@ -204,7 +239,6 @@ module Test where
   thm : ∀ a b → plus a (s b) ≡ s (plus a b)
   thm z b = refl
   thm (s a) b = cong s (thm a b)
-
   
   plus-smts : String
   plus-smts = print-prog (kdata N ∷ kfun plus L.++ [ kgoal thm ])
@@ -218,8 +252,129 @@ module Test where
       ≡ "(assert (! (forall ((x Extract.Test.R) (y Extract.Test.R) (z Extract.Test.R)) (= x x)) :named Extract.Test.+-assoc))"
   _ = refl
 
+
   _ : print-prog ([ kgoal +-assoc ])
-      ≡ "(declare-const x Extract.Test.R)\n(declare-const y Extract.Test.R)\n(declare-const z Extract.Test.R)\n(assert-not (! (= x x) :named Extract.Test.+-assoc))"
+      ≡ "(declare-const x Extract.Test.R)\n(declare-const y Extract.Test.R)\n(declare-const z Extract.Test.R)\n\n(assert-not (! (= x x) :named Extract.Test.+-assoc))"
   _ = refl
 
+module HornTest where
+
+  infixl 10 _⊡_
+  _⊡_ = trans
+  infixl 6 -_
+  infixl 6 _-_
+  infixl 6 _⊕_
+  postulate
+    R : Set
+    𝟘 : R
+    -_ : R → R
+    _⊕_ : R → R → R
+    +-idl : (x : R) → 𝟘 ⊕ x ≡ x
+    +-comm : (x y : R) → x ⊕ y ≡ y ⊕ x
+    +-assoc : (x y z : R) → (x ⊕ y) ⊕ z ≡ x ⊕ (y ⊕ z)
+    +-invl : (x : R) → (- x) ⊕ x ≡ 𝟘
+
+    inv-unique : ∀ x y → x ⊕ y ≡ 𝟘 → x ≡ - y
+    𝟘-unique : ∀ x y → x ⊕ y ≡ x → y ≡ 𝟘
+    
   
+{-
+  record MaybeSym (A B : Set) : Set where
+    field
+      maybe_sym : A → B
+  open MaybeSym {{...}} public
+
+  instance
+    YesSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (r ≡ l)
+    YesSym = record {maybe_sym = sym}
+
+    NoSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (l ≡ r)
+    NoSym = record {maybe_sym = λ x → x}
+
+  rw : ∀ {X Y : Set} (F G : X → Y) {l r : X} → F l ≡ G l → l ≡ r → F r ≡ G r
+  rw F G p q = trans (cong F (sym q)) (trans p (cong G q))
+  
+  inv-unique : ∀ x y → x ⊕ y ≡ 𝟘 → x ≡ - y
+  inv-unique x y p = maybe_sym f7 where
+    f1 : ∀ x0 → (_⊕_ (𝟘) x0) ≡ x0
+    f1 x0 = maybe_sym (+-idl x0)
+    f2 : ∀ x0 x1 → (_⊕_ x1 x0) ≡ (_⊕_ x0 x1)
+    f2 x0 x1 = maybe_sym (+-comm x0 x1)
+    f3 : ∀ x0 x1 x2 → (_⊕_ x0 (_⊕_ x1 x2)) ≡ (_⊕_ (_⊕_ x0 x1) x2)
+    f3 x0 x1 x2 = maybe_sym (+-assoc x0 x1 x2)
+    f4 : ∀ x0 → (𝟘) ≡ (_⊕_ (-_ x0) x0)
+    f4 x0 = maybe_sym (+-invl x0)
+    f5 : (𝟘) ≡ (_⊕_ (x) (y))
+    f5 = maybe_sym (p)
+    f9 : ∀ x0 → (_⊕_ (𝟘) x0) ≡ x0
+    f9 x0 = (f1 x0)
+    f10 : ∀ x0 x1 → (_⊕_ x1 x0) ≡ (_⊕_ x0 x1)
+    f10 x0 x1 = (f2 x0 x1)
+    f11 : ∀ x0 x1 x2 → (_⊕_ x1 (_⊕_ x2 x0)) ≡ (_⊕_ (_⊕_ x1 x2) x0)
+    f11 x0 x1 x2 = (f3 x1 x2 x0)
+    f12 : ∀ x0 → (𝟘) ≡ (_⊕_ (-_ x0) x0)
+    f12 x0 = (f4 x0)
+    f13 : (𝟘) ≡ (_⊕_ (x) (y))
+    f13 = (f5)
+    f21 : ∀ x0 → (_⊕_ x0 (𝟘)) ≡ x0
+    f21 x0 = rw (λ ❌ → (❌)) (λ ❌ → x0) (f9 x0) (f10 x0 (𝟘)) 
+    f22 : ∀ x0 → (𝟘) ≡ (_⊕_ x0 (-_ x0))
+    f22 x0 = rw (λ ❌ → (𝟘)) (λ ❌ → (❌)) (f12 x0) (f10 x0 (-_ x0))
+    f28 : ∀ x0 → (_⊕_ (𝟘) x0) ≡ (_⊕_ (x) (_⊕_ (y) x0))
+    f28 x0 = rw (λ ❌ → (_⊕_ (❌) x0)) (λ ❌ → (_⊕_ (x) (_⊕_ (y) x0))) (sym (f11 x0 (x) (y))) (sym (f13))
+    f33 : ∀ x0 → (_⊕_ (x) (_⊕_ (y) x0)) ≡ x0
+    f33 x0 = rw (λ ❌ → (_⊕_ (x) (_⊕_ (y) x0))) (λ ❌ → (❌)) (sym (f28 x0)) (f9 x0)
+    f57 : (-_ (y)) ≡ (_⊕_ (x) (𝟘))
+    f57 = rw (λ ❌ → (-_ (y))) (λ ❌ → (_⊕_ (x) (❌))) (sym (f33 (-_ (y)))) (sym (f22 (y)))
+    f60 : (x) ≡ (-_ (y))
+    f60 = rw (λ ❌ → (❌)) (λ ❌ → (-_ (y))) (sym (f57)) (f21 (x))
+    f14 : (x) ≡ (-_ (y))
+    f14 = (f60)
+    f8 : (x) ≡ (-_ (y))
+    f8 = (f14)
+    f7 : (x) ≡ (-_ (y))
+    f7 = (f8)
+
+  𝟘-unique : ∀ x y → x ⊕ y ≡ x → y ≡ 𝟘
+  𝟘-unique x y z = maybe_sym f8 where
+      f1 : ∀ x0 → (_⊕_ (𝟘) x0) ≡ x0
+      f1 x0 = maybe_sym (+-idl x0)
+      f3 : ∀ x0 x1 x2 → (_⊕_ x0 (_⊕_ x1 x2)) ≡ (_⊕_ (_⊕_ x0 x1) x2)
+      f3 x0 x1 x2 = maybe_sym (+-assoc x0 x1 x2)
+      f4 : ∀ x0 → (𝟘) ≡ (_⊕_ (-_ x0) x0)
+      f4 x0 = maybe_sym (+-invl x0)
+      f6 : (x) ≡ (_⊕_ (x) (y))
+      f6 = maybe_sym (z)
+      f11 : ∀ x0 → (_⊕_ (𝟘) x0) ≡ x0
+      f11 x0 = (f1 x0)
+      f13 : ∀ x0 x1 x2 → (_⊕_ x1 (_⊕_ x2 x0)) ≡ (_⊕_ (_⊕_ x1 x2) x0)
+      f13 x0 x1 x2 = (f3 x1 x2 x0)
+      f14 : ∀ x0 → (𝟘) ≡ (_⊕_ (-_ x0) x0)
+      f14 x0 = (f4 x0)
+      f16 : (x) ≡ (_⊕_ (x) (y))
+      f16 = (f6)
+      f42 : ∀ x0 x1 → (_⊕_ (-_ x0) (_⊕_ x0 x1)) ≡ (_⊕_ (𝟘) x1)
+      f42 x0 x1 = rw (λ ❌ → (_⊕_ (-_ x0) (_⊕_ x0 x1))) (λ ❌ → (_⊕_ (❌) x1)) (f13 x1 (-_ x0) x0) (sym (f14 x0))
+      f51 : ∀ x0 x1 → (_⊕_ (-_ x0) (_⊕_ x0 x1)) ≡ x1
+      f51 x0 x1 = rw (λ ❌ → (_⊕_ (-_ x0) (_⊕_ x0 x1))) (λ ❌ → (❌)) (f42 x0 x1) (f11 x1)
+      f87 : (y) ≡ (_⊕_ (-_ (x)) (x))
+      f87 = rw (λ ❌ → (y)) (λ ❌ → (_⊕_ (-_ (x)) (❌))) (sym (f51 (x) (y))) (sym (f16))
+      f91 : (𝟘) ≡ (y)
+      f91 = rw (λ ❌ → (❌)) (λ ❌ → (y)) (sym (f87)) (sym (f14 (x)))
+      f17 : (𝟘) ≡ (y)
+      f17 = (f91)
+      f9 : (𝟘) ≡ (y)
+      f9 = (f17)
+      f8 : (𝟘) ≡ (y)
+      f8 = (f9)
+-}
+
+  horn₁-stmts = print-prog (kfun-ty 𝟘 ∷ kfun-ty (-_) ∷ [ kfun-ty _⊕_ ]
+                            L.++ [ kthm +-idl ] 
+                            L.++ [ kthm +-comm ] 
+                            L.++ [ kthm +-assoc ] 
+                            L.++ [ kthm +-invl ] 
+                            L.++ [ kthm inv-unique ] 
+                            L.++ [ kgoal 𝟘-unique ] )
+
+--open HornTest

@@ -227,3 +227,18 @@ test₃ = λ x y →
        ⊡ cong (λ z → mul z (mul y x)) (sq x)
        ⊡ idl (mul y x)
   in cong (mul x) t1 ⊡ t2
+
+
+
+-- This is probably what we want to see.
+mul-y-xxy : ∀ x y → y ≡ mul x (mul x y)
+mul-y-xxy x y = sym (idl _) 
+              ⊡ cong (λ z → mul z y) (sym (sq x))
+              ⊡ assoc _ _ _ 
+
+mul-xy-xxyx : ∀ x y → mul x y ≡ mul x (mul x (mul y x))
+mul-xy-xxyx x y = comm _ _ ⊡ mul-y-xxy _ _
+
+test₄ : ∀ x y → mul x y ≡ mul y x
+test₄ x y = mul-y-xxy y _ ⊡ sym (mul-xy-xxyx _ _)
+
