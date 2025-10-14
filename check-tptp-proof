@@ -1,0 +1,32 @@
+#!/bin/sh
+
+basename $1 .p
+proof=`basename $1`
+
+vampire $1 -t 1 --output_axiom_names on -p tptp -av off -fde none -sa discount > logs/$proof
+if [ $? -ne 0 ]
+then
+	exit 0
+fi
+
+# hack: remove Agda keywords from the proof first
+sed -i 's/trans/trans_/g' logs/$proof
+
+# Agda is fussy about filenames like SYN095-1.002.agda
+translated=`basename $1 .p | tr . -`.agda
+
+VAMPAGDA_PRELUDE=1 swipl vampagda.prolog < logs/$proof > logs/$translated
+if [ $? -ne 0 ]
+then
+	echo "proof translation failed"
+	exit 1
+fi
+
+# hack: Agda doesn't like underscores in identifiers
+sed -i 's/_/-/g' logs/$translated
+# or keywords
+sed -i 's/do/do-/g' logs/$translated
+
+cd logs/
+timeout -v 10 agda -i /usr/share/agda-stdlib $translated
+exit 0
