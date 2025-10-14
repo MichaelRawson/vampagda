@@ -106,6 +106,7 @@ agda('$HOLE') => format("?").
 agda('$HOLE'(Step)) => format("? -- ~p", [Step]).
 % known terms
 agda('$SYM'(L)) => format("(sym ~@)", [agda(L)]).
+agda('$TRANS'(L, R)) => format("(trans ~@ ~@)", [agda(L), agda(R)]).
 agda('$SUBST'(C, E, R)) => format("(subst ~@ ~@ ~@)", [agda(C), agda(E), agda(R)]).
 agda('$CONTEXT'(C)) => format("(λ ❌ → ~@)", [agda(C)]).
 % general terms
@@ -214,8 +215,23 @@ prove(!_: F, equality_resolution(Name), Proof) => equality_resolution(F, Name, P
 prove(!_: F, trivial_inequality_removal(Name), Proof) => equality_resolution(F, Name, Proof).
 prove(_, Record, Proof) => Proof = '$HOLE'(Record).
 
-inhabitant(X) :- nonvar(X).
-inhabitant(X) :- var(X), X = '$HOLE'.
+simplify('$SYM'('$SYM'(T)), S) :- simplify(T, S).
+simplify('$SUBST'(C, _, R), S) :-
+  free_of_term(❌, C),
+  simplify(R, S).
+simplify('$SUBST'('$CONTEXT'(C = ❌), E, R), S) :-
+  free_of_term(❌, C),
+  simplify('$TRANS'(R, E), S).
+simplify('$SUBST'('$CONTEXT'(❌ = C), E, R), S) :-
+  free_of_term(❌, C),
+  simplify('$TRANS'('$SYM'(E), R), S).
+simplify(T, S) :-
+  T =.. [F|Ts],
+  maplist(simplify, Ts, Ss),
+  S =.. [F|Ss].
+
+inhabit(X) :- nonvar(X).
+inhabit(X) :- var(X), X = '$HOLE'.
 
 print_step(Name, !Xs: Qs ==> P, Record) :-
   numbervars(Xs),
@@ -225,12 +241,12 @@ print_step(Name, !Xs: Qs ==> P, Record) :-
     [Name, agda(!Xs: Qs ==> P)]
   ),
   prove(!Xs: Ls ==> P, Record, Proof),
-  inhabitant(I),
   term_variables(Proof, Vs),
-  maplist(=(I), Vs),
+  maplist(inhabit, Vs),
+  simplify(Proof, Simplified),
   format(
     "  ~w~@~@ = ~@\n",
-    [Name, maplist(space_then_agda, Xs), maplist(space_then_agda, Ls), agda(Proof)]
+    [Name, maplist(space_then_agda, Xs), maplist(space_then_agda, Ls), agda(Simplified)]
   ).
 
 /********************************************************************************
@@ -251,6 +267,7 @@ load_all :-
 
 find_goal(Goal) :-
   input(_, Negated, inference(negated_conjecture, _, _)),
+  ground(Negated),
   negation(Negated, Goal),
   !.
 find_goal(falsum).
@@ -287,11 +304,8 @@ iota_n_times(N) :-
 print_prelude(Goal) :-
   getenv("VAMPAGDA_PRELUDE", _),
   !,
-  format("
+  format("\
 open import Relation.Binary.PropositionalEquality
-
-rw : ∀ {X Y : Set} (F G : X → Y) {l r : X} → F l ≡ G l → l ≡ r → F r ≡ G r
-rw F G p q = trans (cong F (sym q)) (trans p (cong G q))
 
 record MaybeSym (A B : Set) : Set where
   field
@@ -307,10 +321,12 @@ instance
 postulate
   iota : Set
 "),
-  setof(P/N, predicate(P, N), Predicates),
-  forall(member(P/N, Predicates), format("  ~w : ~@Set\n", [P, iota_n_times(N)])),
-  setof(F/N, function(F, N), Functions),
-  forall(member(F/N, Functions), format("  ~w : ~@iota\n", [F, iota_n_times(N)])),
+  findall(P/N, predicate(P, N), Predicates),
+  sort(Predicates, UniquePredicates),
+  forall(member(P/N, UniquePredicates), format("  ~w : ~@Set\n", [P, iota_n_times(N)])),
+  findall(F/N, function(F, N), Functions),
+  sort(Functions, UniqueFunctions),
+  forall(member(F/N, UniqueFunctions), format("  ~w : ~@iota\n", [F, iota_n_times(N)])),
   forall(step(_, Formula, input(Name)), (numbervars(Formula), format("  ~w : ~@\n", [Name, agda(Formula)]))),
   format("\n\nvampagda-goal : ~@\nvampagda-goal = ", [agda(Goal)]).
 print_prelude(_).
@@ -331,7 +347,7 @@ main :-
   !,
   forall(input(Name, Formula, Inference), process_input(Name, Formula, Inference, Goal)),
   print_prelude(Goal),
-  step(Target, !_: [] ==> Goal, _),
+  step(Target, ![]: [] ==> Goal, _),
   input_symmetry(Goal, Target, Term),
   format("~@ where\n", [agda(Term)]),
   forall(step(Name, Horn, Record), print_step(Name, Horn, Record)),
