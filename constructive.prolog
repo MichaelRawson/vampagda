@@ -67,6 +67,10 @@ replace(From, T, S, T, ❌) :-
 replace(From, To, S, T, C) :-
   % optimisation, not actually required
   dif(S, T),
+  replace_under(From, To, S, T, C).
+
+% replace, but only below one level of congruence
+replace_under(From, To, S, T, C) :-
   nonvar(S),
   nonvar(T),
   S =.. [F|Ss],
@@ -160,12 +164,11 @@ resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent1, Parent2, Proo
 resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent2, Parent1, Proof).
 
 rewrite(From, To, EqProof, LBefore, LAfter, LProof, '$SUBST'('$CONTEXT'(Context), EqProof, LProof)) :-
-  replace(From, To, LBefore, LAfter, Context).
+  replace_under(From, To, LBefore, LAfter, Context).
 
 rewrite_literal_back(From, To, EqTerm, Qs, After, Proof) :-
   member(N-L, Qs),
   symmetric(L, Before, N, BeforeTerm),
-  % TODO symmetric
   rewrite(To, From, EqTerm, Before, After, BeforeTerm, Proof).
 
 paramodulation(Qs ==> PAfter, Main, Side, Proof) :-
@@ -177,7 +180,7 @@ paramodulation(Qs ==> PAfter, Main, Side, Proof) :-
   symmetric(L = R, From = To, SideTerm, RwTerm),
   symmetric(P, PBefore, PTerm, MainTerm),
   rewrite(From, To, RwTerm, PBefore, PAfter, MainTerm, Proof),
-  match_literals(Rs, Qs, MainLits, rewrite_literal_back(From, To, sym(RwTerm), Qs)),
+  match_literals(Rs, Qs, MainLits, rewrite_literal_back(From, To, '$SYM'(RwTerm), Qs)),
   !,
   append([Xs, MainLits], MainArgs),
   PTerm =.. [Main|MainArgs].
@@ -185,13 +188,14 @@ paramodulation(C, [Parent1, Parent2], Proof) :- paramodulation(C, Parent1, Paren
 paramodulation(C, [Parent1, Parent2], Proof) :- paramodulation(C, Parent2, Parent1, Proof).
 
 
-refl(X = X, Term) => Term = refl.
-trivial_inequality_removal(Qs ==> P, Name, Proof) :-
-  step(Name, !Xs: Rs ==> P, _),
+refl(X = X, refl).
+equality_resolution(Qs ==> P, Name, Proof) :-
+  step(Name, !Xs: Rs ==> P2, _),
+  symmetric(P, P2, Term, Proof),
   match_literals(Rs, Qs, Lits, refl),
   !,
   append([Xs, Lits], Args),
-  Proof =.. [Name|Args].
+  Term =.. [Name|Args].
 
 prove(!Xs: Qs ==> P, input(Name), Proof) =>
   maplist(input_symmetry, Qs, Ls),
@@ -206,11 +210,12 @@ prove(!_: F, resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, subsumption_resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, superposition(P1, P2), Proof) => paramodulation(F, [P1, P2], Proof).
 prove(!_: F, forward_demodulation(P1, P2), Proof) => paramodulation(F, [P1, P2], Proof).
-prove(!_: F, trivial_inequality_removal(Name), Proof) => trivial_inequality_removal(F, Name, Proof).
+prove(!_: F, equality_resolution(Name), Proof) => equality_resolution(F, Name, Proof).
+prove(!_: F, trivial_inequality_removal(Name), Proof) => equality_resolution(F, Name, Proof).
 prove(_, Record, Proof) => Proof = '$HOLE'(Record).
 
-inhabitant([], '$HOLE').
-inhabitant([X|_], X).
+inhabitant(X) :- nonvar(X).
+inhabitant(X) :- var(X), X = '$HOLE'.
 
 print_step(Name, !Xs: Qs ==> P, Record) :-
   numbervars(Xs),
@@ -220,7 +225,7 @@ print_step(Name, !Xs: Qs ==> P, Record) :-
     [Name, agda(!Xs: Qs ==> P)]
   ),
   prove(!Xs: Ls ==> P, Record, Proof),
-  inhabitant(Xs, I),
+  inhabitant(I),
   term_variables(Proof, Vs),
   maplist(=(I), Vs),
   format(
