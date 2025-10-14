@@ -51,14 +51,3 @@
 :-op(1105,xfx,<~>).
 :-op(1110,xfx,-->).
 :-op(1150,xfx,:=).
-
-:- dynamic(input/4).
-
-load(end_of_file) :- !.
-load(tff(_, type, _)) :- !, load_all.
-load(tff(Name, Role, Formula, Record)) :- assert(input(Name, Role, Formula, Record)), load_all.
-load(fof(Name, Role, Formula, Record)) :- assert(input(Name, Role, Formula, Record)), load_all.
-
-load_all :-
-  read(Atom),
-  load(Atom).

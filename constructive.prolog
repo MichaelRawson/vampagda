@@ -1,35 +1,54 @@
 :- consult(tptp).
-:- dynamic(step/5).
+:- dynamic(input/3).
+:- dynamic(step/3).
+
+% for writing Horn clauses: binds slightly tighter than !
+:- op(399, xfx, ==>).
 
 /********************************************************************************
  * utility predicates
  ********************************************************************************/
 
-% is a formula positive?
-% assumes no double-negations
-positive(!_: F) => positive(F).
-positive(~_) => false.
-positive(_ != _) => false.
-positive(_ = _) => true.
-positive($false) => false.
-positive(_) => true.
-
-% consider both orientations of a literal on backtracking
-symmetric(F, F, Premise, Premise).
-symmetric(L = R, R = L, Premise, sym(Premise)).
+% if a literal is negative, remove the negation
+negation(~P, Q) => Q = P.
+negation(L != R, Q) => Q = (L = R).
+negation(_, _) => fail.
 
 % strip sort annotations from a variable
 ignore_sort(X : _, Y) => X = Y.
 ignore_sort(X, Y) => X = Y.
 
-% strip negation from a formula
-ignore_negation(L != R, L = R) :- !.
-ignore_negation(~L, L) :- !.
-ignore_negation(F, F).
+% try to read an arbitrary clause as a clause of the form Q1, ... Qn ==> P).
+% P may be a variable if there is no head literal
+horn($false, [] ==> _) :- !.
+horn(NP | Q, [P|Qs] ==> H) :- negation(NP, P), !, horn(Q, Qs ==> H).
+horn(P | Q, Qs ==> P) :- !, horn(Q, Qs ==> P).
+horn(NP, [P] ==> _) :- negation(NP, P), !.
+horn(P, [] ==> P).
 
-% decompose a universal quantifier
-universal(!Xs : F, Ys, F) :- !, maplist(ignore_sort, Xs, Ys).
-universal(F, [], F).
+contains_atom(P, !_: _ ==> P).
+contains_atom(Q, !_: Qs ==> _) :- member(Q, Qs).
+
+contains_predicate(Horn, P, N) :-
+  contains_atom(Atom, Horn),
+  Atom =.. [P|_],
+  P \== (=),
+  functor(Atom, P, N).
+
+contains_function(Horn, F, N) :-
+  contains_atom(Atom, Horn),
+  sub_term(T, Atom),
+  nonvar(T),
+  T \== Atom,
+  functor(T, F, N).
+
+% strip sort information from quantifiers and add a leading ![]: if there is none
+universal(!X: F, !Y: F) :- !, maplist(ignore_sort, X, Y).
+universal(F, ![]: F).
+
+% consider both orientations of a literal on backtracking
+symmetric(F, F, Premise, Premise).
+symmetric(L = R, R = L, Premise, '$SYM'(Premise)).
 
 /*
 Is it possible to make S into T by rewriting From into To?
@@ -66,158 +85,251 @@ replace_all(From, To, [S|Ss], [T|Ts], [C|Cs]) :-
  ********************************************************************************/
 
 % print agda terms
-% special-case equations
+% Horn clauses
+agda(![]: F) => agda(F).
+agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
+agda([] ==> P) => agda(P).
+agda([Q|Qs] ==> P) => format("~@ → ~@", [agda(Q), agda(Qs ==> P)]).
+% equations
 agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
 % variables should be bound with Prolog numbervars first
 agda('$VAR'(N)) => format("x~d", [N]).
+% named literals
+agda('$LIT'(N)) => format("l~d", [N]).
+agda('$LIT'(N)-_) => format("l~d", [N]).
+% holes
+agda('$HOLE') => format("?").
+agda('$HOLE'(Step)) => format("? -- ~p", [Step]).
+% known terms
+agda('$SYM'(L)) => format("(sym ~@)", [agda(L)]).
+agda('$SUBST'(C, E, R)) => format("(subst ~@ ~@ ~@)", [agda(C), agda(E), agda(R)]).
+agda('$CONTEXT'(C)) => format("(λ ❌ → ~@)", [agda(C)]).
 % general terms
 agda(T), nonvar(T) =>
   T =.. [F|Args],
-  format("(~w~@)", [F, maplist(space_then_agda, Args)]).
+  ( Args == [], !, format("~w", F)
+  ; format("(~w~@)", [F, maplist(space_then_agda, Args)])).
 
 space_then_agda(T) :- format(" ~@", [agda(T)]).
 
-% output Agda type-decl "Name : Formula"
-% also canonically number variables in Formula
-agda_type(Name, [], F) :- format("  ~w : ~@\n", [Name, agda(F)]).
-agda_type(Name, Xs, F) :-
-  numbervars(Xs, 0, _),
-  format("  ~w : ∀~@ → ~@\n", [Name, maplist(space_then_agda, Xs), agda(F)]).
-
-% invoke agda_type, then print "Name x y z ... = " ready for a proof term
-agda_prefix(Name, Xs, F) :-
-  agda_type(Name, Xs, F),
-  format("  ~w~@ = ", [Name, maplist(space_then_agda, Xs)]).
-
-% use an existing Agda lemma
-% any remaining Prolog variables are dont-cares but need to be inhabited
-agda_premise(Premise) :-
-  term_variables(Premise, Vars),
-  maplist(=(inhabit), Vars),
-  agda(Premise).
-
-/*
-Print the Agda proof term for a rewrite step.
-Might specially handle some cases in future.
-*/
-agda_rw(L = R, Side, Main) :-
-  !,
-  format("rw (λ ❌ → ~@) (λ ❌ → ~@) ~@ ~@", [
-    agda(L), agda(R),
-    agda_premise(Main),
-    agda_premise(Side)
-  ]).
-agda_rw(F, Side, Main) :-
-  format("rw (λ ❌ → ~@) ~@ ~@", [
-    agda(F),
-    agda_premise(Main),
-    agda_premise(Side)
-  ]).
-
 /********************************************************************************
- * proof rotation: convert a backwards proof into a forwards proof
+ * Proof printing
  ********************************************************************************/
 
-% assert a 'step' tuple into the Prolog database
-% the order of assertions should be a topological sort of the proof DAG
-assert_step(Name, Formula, Rule, Premises) :-
-  universal(Formula, Xs, F),
-  assert(step(Name, Xs, F, Rule, Premises)).
-assert_step(Name, Formula, inference(Rule, _, Premises)) :- assert_step(Name, Formula, Rule, Premises).
-assert_step(Name, Formula, file(_, Premise)) :- assert_step(Name, Formula, given, Premise).
+input_symmetry(_ = _, Out, maybe_sym(Out)) :- !.
+input_symmetry(_, Out, Out).
+input_symmetry(N-L, N-Out) :- input_symmetry(L, L, Out).
 
-% Name is obtained by forward reasoning
-forward_step(Name, Formula, Inference) :-
-  input(Name, Role, Formula, Inference),
-  Role \== conjecture,
-  positive(Formula).
+enumerate_literals([], _, []).
+enumerate_literals([H|T], N, ['$LIT'(N)-H|E]) :-
+  M is N + 1,
+  enumerate_literals(T, M, E).
+enumerate_literals(Xs, R) :- enumerate_literals(Xs, 0, R).
 
-/*
- * Turn inferences of the form
- *
- * ~F    G1, G2, ... Gn
- * --------------------
- *        ~F'
- *
- * into a "forward" inference of the form
- *
- * F'    G1, G2, ... Gn
- * --------------------
- *        F
- */
-rotate_proof([Goal], file(_, _), Goal) :- !.
-rotate_proof([Goal], inference(negated_conjecture, _, _), Goal) :- !.
-rotate_proof(Parent, inference(Rule, _, Premises1), Goal) :-
-  % there should be exactly one negative premise, find it...
-  select(Name2, Premises1, Rest),
-  input(Name2, _, Formula2, Inference2),
-  \+positive(Formula2),
+match_literals([], _, [], _).
+match_literals([Q|Qs], Ls, [Term|R], Solve) :-
+  member(N-Q2, Ls),
+  symmetric(Q, Q2, N, Term),
+  match_literals(Qs, Ls, R, Solve).
+match_literals([Q|Qs], Ls, [Term|R], Solve) :-
+  call(Solve, Q, Term),
+  match_literals(Qs, Ls, R, Solve).
+
+no_alternative(_, _) :- fail.
+
+variant(Qs ==> P, Name, Proof) :-
+  step(Name, !Xs: Qs2 ==> P2, _),
+  match_literals(Qs2, Qs, Lits, no_alternative),
+  append([Xs, Lits], Args),
+  Term =.. [Name|Args],
+  symmetric(P, P2, Term, Proof).
+
+resolve(P, Term, P2, Proof) :- symmetric(P, P2, Term, Proof).
+resolution(Qs ==> P, Main, Side, Proof) :-
+  step(Main, !Xs: Rs ==> P2, _),
+  symmetric(P, P2, MainTerm, Proof),
+  step(Side, !Ys: Ss ==> R, _),
+  match_literals(Ss, Qs, SideLits, no_alternative),
+  append([Ys, SideLits], SideArgs),
+  SideTerm =.. [Side|SideArgs],
+  match_literals(Rs, Qs, MainLits, resolve(R, SideTerm)),
   !,
-  % ...got it, now continue
-  append(Parent, Rest, Premises2),
-  ignore_negation(Formula2, F),
-  assert_step(Name2, F, Rule, Premises2),
-  rotate_proof([Name2], Inference2, Goal).
+  append([Xs, MainLits], MainArgs),
+  MainTerm =.. [Main|MainArgs].
+resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent1, Parent2, Proof).
+resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent2, Parent1, Proof).
 
-% rotate the proof held in the Prolog database and unify Goal with the name of the goal
-rotate_proof(Goal) :-
-  % forward steps first
-  forall(forward_step(Name, Formula, Inference), assert_step(Name, Formula, Inference)),
-  % find root of refutation
-  input(_, _, $false, Inference),
-  % chase it back up to the goal
-  rotate_proof([], Inference, Goal).
+rewrite(From, To, EqProof, LBefore, LAfter, LProof, '$SUBST'('$CONTEXT'(Context), EqProof, LProof)) :-
+  replace(From, To, LBefore, LAfter, Context).
+
+rewrite_literal_back(From, To, EqTerm, Qs, After, Proof) :-
+  member(N-L, Qs),
+  symmetric(L, Before, N, BeforeTerm),
+  % TODO symmetric
+  rewrite(To, From, EqTerm, Before, After, BeforeTerm, Proof).
+
+paramodulation(Qs ==> PAfter, Main, Side, Proof) :-
+  step(Main, !Xs: Rs ==> P, _),
+  step(Side, !Ys: Ss ==> (L = R), _),
+  match_literals(Ss, Qs, SideLits, no_alternative),
+  append([Ys, SideLits], SideArgs),
+  SideTerm =.. [Side|SideArgs],
+  symmetric(L = R, From = To, SideTerm, RwTerm),
+  symmetric(P, PBefore, PTerm, MainTerm),
+  rewrite(From, To, RwTerm, PBefore, PAfter, MainTerm, Proof),
+  match_literals(Rs, Qs, MainLits, rewrite_literal_back(From, To, sym(RwTerm), Qs)),
+  !,
+  append([Xs, MainLits], MainArgs),
+  PTerm =.. [Main|MainArgs].
+paramodulation(C, [Parent1, Parent2], Proof) :- paramodulation(C, Parent1, Parent2, Proof).
+paramodulation(C, [Parent1, Parent2], Proof) :- paramodulation(C, Parent2, Parent1, Proof).
+
+
+refl(X = X, Term) => Term = refl.
+trivial_inequality_removal(Qs ==> P, Name, Proof) :-
+  step(Name, !Xs: Rs ==> P, _),
+  match_literals(Rs, Qs, Lits, refl),
+  !,
+  append([Xs, Lits], Args),
+  Proof =.. [Name|Args].
+
+prove(!Xs: Qs ==> P, input(Name), Proof) =>
+  maplist(input_symmetry, Qs, Ls),
+  append([Xs, Ls], Args),
+  Term =.. [Name|Args],
+  input_symmetry(P, Term, Proof).
+prove(![]: ['$LIT'(0)-P] ==> P, negated_conjecture(_), Proof) => Proof = '$LIT'(0).
+prove(!_: F, flattening(Name), Proof) => variant(F, Name, Proof).
+prove(!_: F, cnf_transformation(Name), Proof) => variant(F, Name, Proof).
+prove(!_: F, duplicate_literal_removal(Name), Proof) => variant(F, Name, Proof).
+prove(!_: F, resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, subsumption_resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, superposition(P1, P2), Proof) => paramodulation(F, [P1, P2], Proof).
+prove(!_: F, forward_demodulation(P1, P2), Proof) => paramodulation(F, [P1, P2], Proof).
+prove(!_: F, trivial_inequality_removal(Name), Proof) => trivial_inequality_removal(F, Name, Proof).
+prove(_, Record, Proof) => Proof = '$HOLE'(Record).
+
+inhabitant([], '$HOLE').
+inhabitant([X|_], X).
+
+print_step(Name, !Xs: Qs ==> P, Record) :-
+  numbervars(Xs),
+  enumerate_literals(Qs, Ls),
+  format(
+    "  ~w : ~@\n",
+    [Name, agda(!Xs: Qs ==> P)]
+  ),
+  prove(!Xs: Ls ==> P, Record, Proof),
+  inhabitant(Xs, I),
+  term_variables(Proof, Vs),
+  maplist(=(I), Vs),
+  format(
+    "  ~w~@~@ = ~@\n",
+    [Name, maplist(space_then_agda, Xs), maplist(space_then_agda, Ls), agda(Proof)]
+  ).
 
 /********************************************************************************
- * proof printing using the step tuples in the database
+ * Preprocessing and the main loop
  ********************************************************************************/
 
-immediate_from_parent(cnf_transformation).
-immediate_from_parent(flattening).
-immediate_from_parent(subsumption_resolution).
+load(_, conjecture, _, _) :- !.
+load(Name, _, Formula, Record) :- assert(input(Name, Formula, Record)).
 
-superposition(superposition).
-superposition(forward_demodulation).
-superposition(backward_demodulation).
+load(end_of_file) :- !.
+load(tff(_, type, _)) :- !, load_all.
+load(tff(Name, Role, Formula, Record)) :- load(Name, Role, Formula, Record), load_all.
+load(fof(Name, Role, Formula, Record)) :- load(Name, Role, Formula, Record), load_all.
 
-print_step(Vars, _, given, Given) =>
-  format("maybe_sym (~w~@)", [Given, maplist(space_then_agda, Vars)]).
-print_step(_, F, Rule, [Main]), immediate_from_parent(Rule) =>
-  step(Main, Vars, F, _, _),
-  Premise =.. [Main|Vars],
-  agda_premise(Premise).
-print_step(_, _, immediate_from_parent_inequality_removal, []) => format("refl").
-print_step(_, Rewritten, Rule, [Main, Side]), superposition(Rule) =>
-  step(Main, MainVars, Rewrite, _, _),
-  step(Side, SideVars, Equation, _, _),
-  SidePremise =.. [Side|SideVars],
-  MainPremise =.. [Main|MainVars],
-  % consider both orientations of main and side premises...
-  symmetric(Equation, From = To, SidePremise, SideSym),
-  symmetric(Rewrite, In, MainPremise, MainSym),
-  % ...and work out how to do the replacement
-  replace(From, To, In, Rewritten, Context),
-  % when we get here, cut!
-  % we don't care how it was rewritten, just that it was
+load_all :-
+  read(Atom),
+  load(Atom).
+
+find_goal(Goal) :-
+  input(_, Negated, inference(negated_conjecture, _, _)),
+  negation(Negated, Goal),
+  !.
+find_goal(falsum).
+
+add_goal(P, _) :- nonvar(P).
+add_goal(P, Goal) :- var(P), P = Goal.
+
+namespace_step(Name, Namespaced) :- atom_concat('vampagda-', Name, Namespaced).
+namespace_axiom(Name, Namespaced) :-
+  getenv("VAMPAGDA_PRELUDE", _),
   !,
-  agda_rw(Context, SideSym, MainSym).
-print_step(_, _, Rule, Premises) =>
-  % leave a hole for when we goofed
-  format("? -- ~w ~w", [Rule, Premises]).
+  atom_concat('vampagda-axiom-', Name, Namespaced).
+namespace_axiom(Name, Name).
 
-print_step(Name, Vars, Formula, Rule, Premises) :-
-  agda_prefix(Name, Vars, Formula),
-  print_step(Vars, Formula, Rule, Premises),
-  nl.
+process_inference(file(_, Name), input(Namespaced)) :- namespace_axiom(Name, Namespaced).
+process_inference(inference(Rule, _, Premises), Record) :-
+  maplist(namespace_step, Premises, Namespaced),
+  Record =.. [Rule|Namespaced].
+
+predicate(P, N) :-
+  step(_, Horn, _),
+  contains_predicate(Horn, P, N).
+
+function(F, N) :-
+  step(_, Horn, _),
+  contains_function(Horn, F, N).
+
+iota_n_times(0) :- !.
+iota_n_times(N) :-
+  format("iota -> "),
+  M is N - 1,
+  iota_n_times(M).
+
+print_prelude(Goal) :-
+  getenv("VAMPAGDA_PRELUDE", _),
+  !,
+  format("
+open import Relation.Binary.PropositionalEquality
+
+rw : ∀ {X Y : Set} (F G : X → Y) {l r : X} → F l ≡ G l → l ≡ r → F r ≡ G r
+rw F G p q = trans (cong F (sym q)) (trans p (cong G q))
+
+record MaybeSym (A B : Set) : Set where
+  field
+    maybe_sym : A → B
+open MaybeSym {{...}} public
+
+instance
+  YesSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (r ≡ l)
+  YesSym = record {maybe_sym = sym}
+  NoSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (l ≡ r)
+  NoSym = record {maybe_sym = λ x → x}
+
+postulate
+  iota : Set
+"),
+  setof(P/N, predicate(P, N), Predicates),
+  forall(member(P/N, Predicates), format("  ~w : ~@Set\n", [P, iota_n_times(N)])),
+  setof(F/N, function(F, N), Functions),
+  forall(member(F/N, Functions), format("  ~w : ~@iota\n", [F, iota_n_times(N)])),
+  forall(step(_, Formula, input(Name)), (numbervars(Formula), format("  ~w : ~@\n", [Name, agda(Formula)]))),
+  format("\n\nvampagda-goal : ~@\nvampagda-goal = ", [agda(Goal)]).
+print_prelude(_).
+
+process_input(Name, Formula, Inference, Goal) :-
+  universal(Formula, !Xs: F),
+  horn(F, Qs ==> P),
+  add_goal(P, Goal),
+  process_inference(Inference, Record),
+  namespace_step(Name, Namespaced),
+  assert(step(Namespaced, !Xs: Qs ==> P, Record)).
 
 main :-
   % load the proof into `input` tuples in the Prolog database
   load_all,
-  % rotate it into a constructive proof in `step` tuples
-  rotate_proof(Goal),
-  % Goal is now the thing we want to show
-  format("maybe_sym ~w where\n", [Goal]),
-  % print every step out and justify it in the Agda "where" clause
-  forall(step(Name, Vars, Formula, Rule, Premises), print_step(Name, Vars, Formula, Rule, Premises)).
+  % find (the first - should only be one!) goal
+  find_goal(Goal),
+  !,
+  forall(input(Name, Formula, Inference), process_input(Name, Formula, Inference, Goal)),
+  print_prelude(Goal),
+  step(Target, !_: [] ==> Goal, _),
+  input_symmetry(Goal, Target, Term),
+  format("~@ where\n", [agda(Term)]),
+  forall(step(Name, Horn, Record), print_step(Name, Horn, Record)),
+  !.
 
 :-initialization(main, main).
