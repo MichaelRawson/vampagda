@@ -9,6 +9,23 @@ open import Smt
 infixl 10 _⊡_
 _⊡_ = trans
 
+{-# DISPLAY trans = _⊡_ #-}
+
+rw : ∀ {A : Set} {l r : A} → l ≡ r → ∀ (C : A → Set) → C l → C r
+rw refl _ cl = cl
+
+record MaybeSym (A B : Set) : Set where
+  field
+    maybe_sym : A → B
+open MaybeSym {{...}} public
+
+instance
+  YesSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (r ≡ l)
+  YesSym = record {maybe_sym = sym}
+
+  NoSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (l ≡ r)
+  NoSym = record {maybe_sym = λ x → x}
+
 module TestLiterals where
   open import Data.Nat
   foo : ℕ → ℕ
@@ -123,15 +140,59 @@ module Reals where
     fromℕ : ℕ → ℝ
     -_    : ℝ → ℝ
 
+  infixl 6 _-_
+  infixl 6 _+_
+  infixl 10 _*_
+  infixl 15 -_
+
+  _-_ : ℝ → ℝ → ℝ
+  a - b = a + (- b)
   𝟘 = fromℕ 0
   𝟙 = fromℕ 1
 
   postulate
     -- We can use standard definitions, which is good!
-    comm-ring : IsCommutativeRing _+_ _*_ -_ 𝟘 𝟙
+    --comm-ring : IsCommutativeRing _+_ _*_ -_ 𝟘 𝟙
+    
+    +-assoc : Associative _+_
+    +-comm : Commutative _+_
+    +-idl : LeftIdentity 𝟘 _+_
+    +-inv : LeftInverse 𝟘 -_ _+_
+
+    *-assoc : Associative _*_
+    *-comm : Commutative _*_
+    *-idl : LeftIdentity 𝟙 _*_
+
+    *-+-dist : _*_ DistributesOverˡ _+_
+
+
 
     -- We have to decide how do we pass these things.
-    inv : (x : ℝ) → x ≢ 𝟘 → ℝ 
+    --inv : (x : ℝ) → x ≢ 𝟘 → ℝ 
+
+    inv : (x : ℕ) → ℝ -- 1 / (1 + x)
+    inv-mul : ∀ x → inv x * fromℕ (suc x) ≡ 𝟙
+
+    sin : ℝ → ℝ
+    cos : ℝ → ℝ
+
+  data ℂ : Set where
+    _+_i : ℝ → ℝ → ℂ
+
+  _+ᶜ_ : ℂ → ℂ → ℂ
+  (a + b i) +ᶜ (c + d i) = (a + c) + (b + d) i
+  
+  _*ᶜ_ : ℂ → ℂ → ℂ
+  (a + b i) *ᶜ (c + d i) = (a * c - b * d) + (a * d - b * c) i
+ 
+  --+ᶜ-asoc : Associative _+ᶜ_
+
+
+  import Agda.Builtin.Nat
+
+  -- 0*x = (x + -x)*x = x*x + (-x)*x
+  -- (x + -x = 0) xy + -x(y) = 0 => xy = -x(y)
+  -- x + -x = 0
 
   -- Goal
   postulate

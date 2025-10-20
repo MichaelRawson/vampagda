@@ -3,6 +3,7 @@ open import Data.String as S
 open import Data.Product
 open import Text.Printf
 open import Function using (_$_; _∘_)
+open import Data.Nat
 
 Id = String
 --Ty = String
@@ -18,6 +19,7 @@ Binder = Id × Ty
 Arg = Id × List Binder
   
 data Smt : Set where
+  dec-sort : (name : Id) (level : ℕ) → Smt
   dec-type : (name : Id) (constructors : List Arg) → Smt
   dec-fun : (name : Id) (args : List Ty) → Ty → Smt
   assert : (name : Id)(vars : List Binder) (body : Exp) → Smt
@@ -55,6 +57,8 @@ print-exp (call x es) = printf "(%s %s)" x (print-exps es)
 
 {-# TERMINATING #-} -- This is fine, we just need to inline maps.
 print-smt : Smt → String
+print-smt (dec-sort name lvl) 
+  = printf "(declare-sort %s %u)" name lvl 
 print-smt (dec-type name constructors) 
   = printf "(declare-datatype %s (%s))" name (print-args constructors)
 print-smt (dec-fun name args ty)

@@ -64,7 +64,7 @@ postulate
   *ʳ-comm  : RealDef.Commutative _*_
   *ʳ-idl   : RealDef.LeftIdentity 𝟙 _*_
 
-  *ʳ-+-dist : _*_ RealDef.DistributesOverˡ _+_
+  *ʳ-+-distl : _*_ RealDef.DistributesOverˡ _+_
 
 
 _/_ : ℝ → ℕ → ℝ
@@ -109,8 +109,8 @@ _+ᶜ_ : ℂ → ℂ → ℂ
 a +ᶜ b = (re a + re b) + (im a + im b) i
 
 _*ᶜ_ : ℂ → ℂ → ℂ
---(a + b i) *ᶜ (c + d i) = (a * c - b * d) + (a * d - b * c) i
-a *ᶜ b = (re a * re b - im a * im b) + (re a * im b - re a * re b) i
+--(a + b i) *ᶜ (c + d i) = (a * c - b * d) + (a * d + b * c) i
+a *ᶜ b = (re a * re b - im a * im b) + (re a * im b + im a * re b) i
 
 e^i_ : ℝ → ℂ
 e^i_ x = (cos x) + (sin x) i
@@ -120,66 +120,89 @@ e^i_ x = (cos x) + (sin x) i
 
 open AlgebraDefinitions {A = ℂ} _≡_
 
-+ᶜ-assoc-pm : ∀ {rx} {ix} {ry} {iy} {rz} {iz} →
-              ((rx + ry + rz) + (ix + iy + iz) i) ≡
-              ((rx + (ry + rz)) + (ix + (iy + iz)) i)
-+ᶜ-assoc-pm = cong₂ _+_i (+ʳ-assoc _ _ _) (+ʳ-assoc _ _ _) 
-
-
-+ᶜ-assoc′ : Associative _+ᶜ_
---+ᶜ-assoc′ (rx + ix i) (ry + iy i) (rz + iz i) = cong₂ _+_i (+-assoc _ _ _) (+-assoc _ _ _)
-+ᶜ-assoc′ x y z = cong₂ _+_i ? ? --(+-assoc _ _ _) (+-assoc _ _ _)
 
 +ᶜ-assoc : Associative _+ᶜ_
-+ᶜ-assoc x y z = maybe_sym f14 where
-  f1 : ∀ x0 x1 → (_+_ x0 x1) ≡ (_+_ x1 x0)
-  f1 x0 x1 = maybe_sym (+ʳ-comm x0 x1)
-  f3 : ∀ x0 x1 x2 → (_+_ x2 (_+_ x1 x0)) ≡ (_+_ (_+_ x2 x1) x0)
-  f3 x0 x1 x2 = let t = +ʳ-assoc in ? --maybe_sym (+ʳ-assoc x0 x1 x2)
-  f22 : ∀ x0 x1 x2 → (_+_ x2 (_+_ x0 x1)) ≡ (_+_ (_+_ x2 x0) x1)
-  f22 x0 x1 x2 = ? -- rectify [f3]
-  f24 : ∀ x0 x1 x2 → (_+_ x0 (_+_ x2 x1)) ≡ (_+_ (_+_ x0 x2) x1)
-  f24 x0 x1 x2 = (f22 x2 x1 x0)
-  f25 : ∀ x0 x1 → (_+_ x1 x0) ≡ (_+_ x0 x1)
-  f25 x0 x1 = (f1 x1 x0)
-  f100 : ∀ x0 x1 x2 → (_+_ (_+_ x1 x2) x0) ≡ (_+_ x2 (_+_ x1 x0))
-  f100 x0 x1 x2 = rw (λ ❌ → (_+_ (❌) x0)) (λ ❌ → (_+_ x2 (_+_ x1 x0))) (sym (f24 x2 x0 x1)) (f25 x1 x2)
-  f113 : ∀ x0 x1 x2 → (_+_ x1 (_+_ x2 x0)) ≡ (_+_ x2 (_+_ x1 x0))
-  f113 x0 x1 x2 = rw (λ ❌ → (❌)) (λ ❌ → (_+_ x2 (_+_ x1 x0))) (f100 x0 x1 x2) (sym (f24 x1 x0 x2))
-  f506 : (ℂ._+_i (_+_ (re (y)) (_+_ (re (z)) (re (x)))) (_+_ (im (y)) (_+_ (im (z)) (im (x))))) ≡ (ℂ._+_i (_+_ (re (y)) (_+_ (re (z)) (re (x)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))
-  f506 = ? -- trivial_inequality_removal []
-  f131 : (ℂ._+_i (_+_ (re (z)) (_+_ (re (y)) (re (x)))) (_+_ (im (y)) (_+_ (im (z)) (im (x))))) ≡ (ℂ._+_i (_+_ (re (y)) (_+_ (re (z)) (re (x)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))
-  f131 = rw (λ ❌ → (ℂ._+_i (❌) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (λ ❌ → (ℂ._+_i (_+_ (re (y)) (_+_ (re (z)) (re (x)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (f506) (f113 (re (x)) (re (y)) (re (z)))
-  f129 : (ℂ._+_i (_+_ (re (z)) (_+_ (re (x)) (re (y)))) (_+_ (im (y)) (_+_ (im (z)) (im (x))))) ≡ (ℂ._+_i (_+_ (re (y)) (_+_ (re (z)) (re (x)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))
-  f129 = rw (λ ❌ → (ℂ._+_i (_+_ (re (z)) (❌)) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (λ ❌ → (ℂ._+_i (_+_ (re (y)) (_+_ (re (z)) (re (x)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (f131) (f25 (re (x)) (re (y)))
-  f127 : (ℂ._+_i (_+_ (re (z)) (_+_ (re (x)) (re (y)))) (_+_ (im (y)) (_+_ (im (z)) (im (x))))) ≡ (ℂ._+_i (_+_ (_+_ (re (y)) (re (z))) (re (x))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))
-  f127 = rw (λ ❌ → (ℂ._+_i (_+_ (re (z)) (_+_ (re (x)) (re (y)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (λ ❌ → (ℂ._+_i (❌) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (f129) (f24 (re (y)) (re (x)) (re (z)))
-  f125 : (ℂ._+_i (_+_ (re (z)) (_+_ (re (x)) (re (y)))) (_+_ (im (y)) (_+_ (im (z)) (im (x))))) ≡ (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))
-  f125 = rw (λ ❌ → (ℂ._+_i (_+_ (re (z)) (_+_ (re (x)) (re (y)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (λ ❌ → (ℂ._+_i (❌) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (f127) (f25 (re (x)) (_+_ (re (y)) (re (z))))
-  f123 : (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (y)) (_+_ (im (z)) (im (x))))) ≡ (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))
-  f123 = rw (λ ❌ → (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (λ ❌ → (ℂ._+_i (❌) (_+_ (im (y)) (_+_ (im (z)) (im (x)))))) (sym (f125)) (f25 (_+_ (re (x)) (re (y))) (re (z)))
-  f116 : (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (_+_ (im (y)) (im (z))) (im (x)))) ≡ (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (_+_ (_+_ (im (y)) (im (z))) (im (x))))
-  f116 = rw (λ ❌ → (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (❌))) (λ ❌ → (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (❌))) (f123) (f24 (im (y)) (im (x)) (im (z)))
-  f111 : (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (x)) (_+_ (im (y)) (im (z))))) ≡ (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (_+_ (im (x)) (_+_ (im (y)) (im (z)))))
-  f111 = rw (λ ❌ → (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (❌))) (λ ❌ → (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (❌))) (f116) (f25 (im (x)) (_+_ (im (y)) (im (z))))
-  f35 : (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (x)) (_+_ (im (y)) (im (z))))) ≡ (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (_+_ (_+_ (im (x)) (im (y))) (im (z))))
-  f35 = rw (λ ❌ → (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (x)) (_+_ (im (y)) (im (z)))))) (λ ❌ → (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (❌))) (f111) (f24 (im (x)) (im (z)) (im (y)))
-  f21 : (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (x)) (_+_ (im (y)) (im (z))))) ≡ (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (_+_ (_+_ (im (x)) (im (y))) (im (z))))
-  f21 = (f35)
-  f14 : (ℂ._+_i (_+_ (re (x)) (_+_ (re (y)) (re (z)))) (_+_ (im (x)) (_+_ (im (y)) (im (z))))) ≡ (ℂ._+_i (_+_ (_+_ (re (x)) (re (y))) (re (z))) (_+_ (_+_ (im (x)) (im (y))) (im (z))))
-  f14 = (f21)
-
-
-
++ᶜ-assoc x y z = (maybe_sym vampagda-f90) where
+  vampagda-f3 : ∀ x0 x1 x2 → (_+_ x0 (_+_ x1 x2)) ≡ (_+_ (_+_ x0 x1) x2)
+  vampagda-f3 x0 x1 x2 = (maybe_sym (+ʳ-assoc x0 x1 x2))
+  vampagda-f14 : (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z))) → (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z)))
+  vampagda-f14 l0 = l0
+  vampagda-f18 : (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z))) → (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z)))
+  vampagda-f18 l0 = (vampagda-f14 l0)
+  vampagda-f21 : ∀ x0 x1 x2 → (_+_ x1 (_+_ x2 x0)) ≡ (_+_ (_+_ x1 x2) x0)
+  vampagda-f21 x0 x1 x2 = (vampagda-f3 x1 x2 x0)
+  vampagda-f31 : (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z))) → (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z)))
+  vampagda-f31 l0 = (vampagda-f18 l0)
+  vampagda-f88 : (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (im x) (_+_ (im y) (im z)))) → (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z)))
+  vampagda-f88 l0 = (vampagda-f31 (subst (λ ❌ → (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) ❌)) (vampagda-f21 (im z) (im x) (im y)) l0))
+  vampagda-f89 : (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) → (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z)))
+  vampagda-f89 l0 = (vampagda-f88 (subst (λ ❌ → (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i ❌ (_+_ (im x) (_+_ (im y) (im z))))) (vampagda-f21 (re z) (re x) (re y)) l0))
+  vampagda-f90 : (ℂ._+_i (_+_ (re x) (_+_ (re y) (re z))) (_+_ (im x) (_+_ (im y) (im z)))) ≡ (ℂ._+_i (_+_ (_+_ (re x) (re y)) (re z)) (_+_ (_+_ (im x) (im y)) (im z)))
+  vampagda-f90 = (vampagda-f89 refl)
 
 
 +ᶜ-comm : Commutative _+ᶜ_
-+ᶜ-comm x y = ?
++ᶜ-comm x y = (maybe_sym vampagda-f43) where
+  vampagda-f1 : ∀ x0 x1 → (_+_ x1 x0) ≡ (_+_ x0 x1)
+  vampagda-f1 x0 x1 = (maybe_sym (+ʳ-comm x0 x1))
+  vampagda-f15 : (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y))) → (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y)))
+  vampagda-f15 l0 = l0
+  vampagda-f19 : (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y))) → (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y)))
+  vampagda-f19 l0 = (vampagda-f15 l0)
+  vampagda-f20 : ∀ x0 x1 → (_+_ x1 x0) ≡ (_+_ x0 x1)
+  vampagda-f20 x0 x1 = (vampagda-f1 x0 x1)
+  vampagda-f33 : (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y))) → (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y)))
+  vampagda-f33 l0 = (vampagda-f19 l0)
+  vampagda-f41 : (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y))) ≡ (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im x) (im y))) → (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y)))
+  vampagda-f41 l0 = (vampagda-f33 (subst (λ ❌ → (ℂ._+_i (_+_ (re y) (re x)) ❌) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y)))) (sym (vampagda-f20 (im x) (im y))) (sym l0)))
+  vampagda-f42 : (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y))) → (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y)))
+  vampagda-f42 l0 = (vampagda-f41 (subst (λ ❌ → (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y))) ≡ (ℂ._+_i ❌ (_+_ (im x) (im y)))) (sym (vampagda-f20 (re x) (re y))) l0))
+  vampagda-f43 : (ℂ._+_i (_+_ (re y) (re x)) (_+_ (im y) (im x))) ≡ (ℂ._+_i (_+_ (re x) (re y)) (_+_ (im x) (im y)))
+  vampagda-f43 = (vampagda-f42 refl)
+
+
+
+-- All of these can be proven
+*ʳ-+-distr : _*_ RealDef.DistributesOverʳ _+_
+*ʳ-[-]-distl : _*_ RealDef.DistributesOverˡ _-_
+*ʳ-[-]-distr : _*_ RealDef.DistributesOverʳ _-_
+-[x+y]≡-x-y : ∀ x y → - (x + y) ≡ (- x) - y
+
+*ᶜ-assoc-helper₁ : {rx ry ix iy rz iz : ℝ} →
+ (rx * ry - ix * iy) * rz - (rx * iy + ix * ry) * iz ≡
+ rx * (ry * rz - iy * iz) - ix * (ry * iz + iy * rz)
+*ᶜ-assoc-helper₁ {rx} {ry} {ix} {iy} {rz} {iz} = begin
+ (rx * ry - ix * iy) * rz - (rx * iy + ix * ry) * iz
+   ≡⟨ cong₂ _-_ (*ʳ-[-]-distr _ _ _) (*ʳ-+-distr _ _ _) ⟩
+ (rx * ry * rz - ix * iy * rz) - (rx * iy * iz + ix * ry * iz)
+   ≡⟨ cong ((_ - _) +_) (-[x+y]≡-x-y _ _) ⊡ sym (+ʳ-assoc _ _ _) ⟩
+ rx * ry * rz - ix * iy * rz + (- rx * iy * iz) + (- ix * ry * iz)
+   ≡⟨ cong (_+ _) (+ʳ-assoc _ _ _ ⊡ cong (_ +_) (+ʳ-comm _ _) ⊡ sym (+ʳ-assoc _ _ _))⟩
+ rx * ry * rz - rx * iy * iz - ix * iy * rz - ix * ry * iz
+   ≡⟨ +ʳ-assoc _ _ _ ⊡ cong ((_ - _) +_) (+ʳ-comm _ _) ⊡ sym (+ʳ-assoc _ _ _) ⟩
+ rx * ry * rz - rx * iy * iz - ix * ry * iz - ix * iy * rz
+   ≡⟨ +ʳ-assoc _ _ _ ⊡ cong ((_ - _) +_) (sym (-[x+y]≡-x-y _ _)) ⟩
+ (rx * ry * rz - rx * iy * iz) - (ix * ry * iz + ix * iy * rz)
+   ≡⟨ cong₂ _-_ (cong₂ _-_ (*ʳ-assoc _ _ _) (*ʳ-assoc _ _ _))
+                (cong₂ _+_ (*ʳ-assoc _ _ _) (*ʳ-assoc _ _ _))  ⟩
+ (rx * (ry * rz) - rx * (iy * iz)) - (ix * (ry * iz) + ix * (iy * rz))
+   ≡⟨ cong₂ _-_ (sym ((*ʳ-[-]-distl _ _ _))) (sym ((*ʳ-+-distl _ _ _))) ⟩
+ rx * (ry * rz - iy * iz) - ix * (ry * iz + iy * rz) 
+   ∎
+   where open ≡-Reasoning
+
+*ᶜ-assoc-helper₂ : {rx ry ix iy rz iz : ℝ} →
+   (rx * ry - ix * iy) * iz + (rx * iy + ix * ry) * rz ≡
+   rx * (ry * iz + iy * rz) + ix * (ry * rz - iy * iz)
 
 *ᶜ-assoc :  Associative _*ᶜ_
+--*ᶜ-assoc x y z = ? 
+*ᶜ-assoc (rx + ix i) (ry + iy i) (rz + iz i) = cong₂ _+_i *ᶜ-assoc-helper₁ *ᶜ-assoc-helper₂ 
 
 ex : String
 ex = print-prog ([ kdata ℕ ]
+                 -- Real
+                 ++ [ kty ℝ ]
                  ++ [ kfun-ty (-_) ] 
                  ++ [ kfun-ty _+_ ] 
                  ++ [ kfun-ty _*_ ]
@@ -191,17 +214,22 @@ ex = print-prog ([ kdata ℕ ]
                  ++ [ kthm +ʳ-idl ]
                  ++ [ kthm *ʳ-idl ]
                  ++ [ kthm +ʳ-inv ]
-                 ++ [ kthm *ʳ-+-dist ]
+                 ++ [ kthm *ʳ-+-distl ]
                  -- Complex
-                 --++ [ kdata ℂ ]
+                 ++ [ kty ℂ ]
                  ++ [ kfun-ty _+_i ] 
                  ++ kfun re 
                  ++ kfun im 
-                 --++ [ kthm re-con ] 
-                 --++ [ kthm im-con ] 
                  ++ [ kthm complex-eta ]
                  ++ kfun _+ᶜ_
-                 ++ [ kgoal *ᶜ-assoc ])
+                 ++ [ kthm +ᶜ-assoc ]
+                 ++ [ kthm +ᶜ-comm ]
+                 ++ [ kthm *ʳ-[-]-distl ]
+                 ++ [ kthm *ʳ-[-]-distr ]
+                 ++ [ kthm -[x+y]≡-x-y  ]
+                 ++ [ kthm *ʳ-+-distr   ]
+                 ++ [ kgoal *ᶜ-assoc-helper₁   ]
+                 )
 
   
 open import Reflection hiding (_>>=_;  pure; _>>_)

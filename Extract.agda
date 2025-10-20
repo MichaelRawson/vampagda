@@ -188,6 +188,10 @@ extract-thm n ty = do
 
 
 macro
+  -- Type name as sort
+  kty : Name → Term → TC ⊤
+  kty n a = return (dec-sort (showName n) 0) >>= quoteTC >>= unify a
+  
   kdata : Name → Term → TC ⊤
   kdata n a = getDefinition n >>= extract-data (showName n) >>= quoteTC >>= unify a
 
@@ -262,7 +266,6 @@ module HornTest where
   infixl 10 _⊡_
   _⊡_ = trans
   infixl 6 -_
-  infixl 6 _-_
   infixl 6 _⊕_
   postulate
     R : Set
