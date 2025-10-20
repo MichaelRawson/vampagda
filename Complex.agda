@@ -231,10 +231,3 @@ ex = print-prog ([ kdata ℕ ]
                  ++ [ kgoal *ᶜ-assoc-helper₁   ]
                  )
 
-  
-open import Reflection hiding (_>>=_;  pure; _>>_)
-open import Reflection.AST.Term
-open import Reflection.AST.Argument
-open import Reflection.AST.DeBruijn
-open import Reflection.TCM.Effectful
-open import Reflection.TCM.Instances
