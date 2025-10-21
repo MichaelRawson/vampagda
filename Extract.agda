@@ -70,10 +70,13 @@ extract-data n (data-type pars cs) = do
   return (dec-type n as)
 extract-data n _ = typeError (strErr "right now we can only extract `data` definitions" ∷ [])
 
+-- NOTE: We turn functions of no arguments into constants
 extract-fun-ty : (name : String) → Type → TC Smt
 extract-fun-ty n t = do
   as , r ← fun-args-ret t []
-  return (dec-fun n (L.reverse $ L.map proj₂ as) r)
+  case as of λ where
+    [] → return (dec-const n r)
+    as → return (dec-fun n (L.reverse $ L.map proj₂ as) r)
 
 
 tel-binders : Telescope → List Binder → TC (List Binder)
@@ -123,6 +126,7 @@ extract-clauses : (c : ℕ) (n : String) → (cs : Clauses) → TC (List Smt)
 extract-clauses c n [] = return []
 extract-clauses c n (clause tel ps t ∷ cs) = do
   bs ← tel-binders tel []
+  t ← inContext (reverse tel) (normalise t)
   smt ← extract-clause c n bs (L.map unArg ps) t
   smts ← extract-clauses (1 + c) n cs
   return (smt ∷ smts)

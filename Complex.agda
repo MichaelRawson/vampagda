@@ -3,6 +3,8 @@ open import Data.String using (String)
 open import Text.Printf
 open import Relation.Binary.PropositionalEquality hiding ([_])
 open import Data.Nat as ℕ using (ℕ; zero; suc)
+open import Data.Nat.Properties as ℕ
+open import Function
 
 import Algebra.Structures as AlgebraStructures
 import Algebra.Definitions as AlgebraDefinitions
@@ -32,9 +34,9 @@ postulate
   fromℕ : ℕ → ℝ
   -_    : ℝ → ℝ
 
-
-  sin : ℝ → ℝ
-  cos : ℝ → ℝ
+  fromℕ-inj : ∀ x y → fromℕ x ≡ fromℕ y → x ≡ y
+  fromℕ-+ : ∀ m n → fromℕ (m ℕ.+ n) ≡ fromℕ m + fromℕ n
+  fromℕ-* : ∀ m n → fromℕ (m ℕ.* n) ≡ fromℕ m * fromℕ n
 
 infixl 6 _-_
 infixl 6 _+_
@@ -50,7 +52,8 @@ a - b = a + (- b)
 postulate
   -- 1 / (1 + x)
   inv : (x : ℕ) → ℝ
-  inv-mul : ∀ x → inv x * fromℕ (suc x) ≡ 𝟙
+  --inv-mul : ∀ x → inv x * fromℕ (suc x) ≡ 𝟙
+  inv-mul : ∀ x → fromℕ (suc x) * inv x  ≡ 𝟙
 
 module RealDef = AlgebraDefinitions {A = ℝ} _≡_
 
@@ -70,12 +73,23 @@ postulate
 _/_ : ℝ → ℕ → ℝ
 a / n = a * inv n
 
+postulate
+    sin : ℝ → ℝ
+    cos : ℝ → ℝ
+    sin[-x] : ∀ x → sin (- x) ≡ - sin x
+    cos[-x] : ∀ x → cos (- x) ≡   cos x
+    sin[2πn] : ∀ n → sin (fromℕ 2 * π * fromℕ n) ≡ 𝟘
+    cos[2πn] : ∀ n → cos (fromℕ 2 * π * fromℕ n) ≡ 𝟙
+    sin[x+y] : ∀ x y → sin (x + y) ≡ sin x * cos y + cos x * sin y
+    cos[x+y] : ∀ x y → cos (x + y) ≡ cos x * cos y - sin x * sin y
+
 instance
   YesSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (r ≡ l)
   YesSym = record {maybe_sym = sym}
 
   NoSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (l ≡ r)
   NoSym = record {maybe_sym = λ x → x}
+  {-# INCOHERENT YesSym NoSym #-}
 
 data ℂ : Set where
   _+_i : (re im : ℝ) → ℂ
@@ -85,8 +99,25 @@ re (a + b i) = a
 im : ℂ → ℝ
 im (a + b i) = b
 
+
+re-clause-1 : (a b : ℝ) → re (a + b i) ≡ a
+re-clause-1 _ _ = refl 
+
+im-clause-1 : (a b : ℝ) → im (a + b i) ≡ b
+im-clause-1 _ _ = refl 
+
 complex-eta : (c : ℂ) → c ≡ re c + im c i
 complex-eta (a + b i) = refl
+
+
+_+_-clause-1 : ∀ m → 0 ℕ.+ m ≡ m
+_+_-clause-1 _ = refl
+_+_-clause-2 : ∀ n m → (suc n) ℕ.+ m ≡ suc (n ℕ.+ m)
+_+_-clause-2 _ _ = refl
+_*_-clause-1 : ∀ m → 0 ℕ.* m ≡ 0
+_*_-clause-1 _ = refl
+_*_-clause-2 : ∀ n m → (suc n) ℕ.* m ≡ m ℕ.+ (n ℕ.* m)
+_*_-clause-2 _ _ = refl
 
 --postulate
 --  ℂ : Set
@@ -115,8 +146,8 @@ a *ᶜ b = (re a * re b - im a * im b) + (re a * im b + im a * re b) i
 e^i_ : ℝ → ℂ
 e^i_ x = (cos x) + (sin x) i
 
--ω : ℕ → ℕ → ℂ
--ω n k = e^i (- fromℕ 2 * π * fromℕ k / n)
+-ωᶜ : ℕ → ℕ → ℂ
+-ωᶜ n k = e^i (- fromℕ 2 * π * fromℕ k / n)
 
 open AlgebraDefinitions {A = ℂ} _≡_
 
@@ -161,16 +192,40 @@ open AlgebraDefinitions {A = ℂ} _≡_
   vampagda-f43 = (vampagda-f42 refl)
 
 
-
 -- All of these can be proven
 *ʳ-+-distr : _*_ RealDef.DistributesOverʳ _+_
+*ʳ-+-distr = ? 
 *ʳ-[-]-distl : _*_ RealDef.DistributesOverˡ _-_
+*ʳ-[-]-distl = ? 
 *ʳ-[-]-distr : _*_ RealDef.DistributesOverʳ _-_
+*ʳ-[-]-distr = ?
 -[x+y]≡-x-y : ∀ x y → - (x + y) ≡ (- x) - y
+-[x+y]≡-x-y = ?
 
+{-
+*ᶜ-assoc-helper₁-x : {rx ry ix iy rz iz : ℝ} →
+ (rx * ry - ix * iy) * rz - (rx * iy + ix * ry) * iz ≡
+ rx * ry * rz - rx * iy * iz - ix * ry * iz - ix * iy * rz
+*ᶜ-assoc-helper₁-x {rx} {ry} {ix} {iy} {rz} {iz} = ?
+
+*ᶜ-assoc-helper₁-y : {rx ry ix iy rz iz : ℝ} →
+ rx * ry * rz - rx * iy * iz - ix * ry * iz - ix * iy * rz ≡
+ (rx * (ry * rz) - rx * (iy * iz)) - (ix * (ry * iz) + ix * (iy * rz))
+*ᶜ-assoc-helper₁-y {rx} {ry} {ix} {iy} {rz} {iz} = ?
+
+*ᶜ-assoc-helper₁-z : {rx ry ix iy rz iz : ℝ} →
+ (rx * (ry * rz) - rx * (iy * iz)) - (ix * (ry * iz) + ix * (iy * rz)) ≡
+ rx * (ry * rz - iy * iz) - ix * (ry * iz + iy * rz) 
+*ᶜ-assoc-helper₁-z {rx} {ry} {ix} {iy} {rz} {iz} = ?
+-}
+
+{- 
 *ᶜ-assoc-helper₁ : {rx ry ix iy rz iz : ℝ} →
  (rx * ry - ix * iy) * rz - (rx * iy + ix * ry) * iz ≡
  rx * (ry * rz - iy * iz) - ix * (ry * iz + iy * rz)
+--*ᶜ-assoc-helper₁ = *ᶜ-assoc-helper₁-x ⊡ *ᶜ-assoc-helper₁-y ⊡ *ᶜ-assoc-helper₁-z  
+
+
 *ᶜ-assoc-helper₁ {rx} {ry} {ix} {iy} {rz} {iz} = begin
  (rx * ry - ix * iy) * rz - (rx * iy + ix * ry) * iz
    ≡⟨ cong₂ _-_ (*ʳ-[-]-distr _ _ _) (*ʳ-+-distr _ _ _) ⟩
@@ -188,25 +243,86 @@ open AlgebraDefinitions {A = ℂ} _≡_
  (rx * (ry * rz) - rx * (iy * iz)) - (ix * (ry * iz) + ix * (iy * rz))
    ≡⟨ cong₂ _-_ (sym ((*ʳ-[-]-distl _ _ _))) (sym ((*ʳ-+-distl _ _ _))) ⟩
  rx * (ry * rz - iy * iz) - ix * (ry * iz + iy * rz) 
-   ∎
-   where open ≡-Reasoning
+   ∎ where open ≡-Reasoning
+-}
 
+{-
 *ᶜ-assoc-helper₂ : {rx ry ix iy rz iz : ℝ} →
    (rx * ry - ix * iy) * iz + (rx * iy + ix * ry) * rz ≡
    rx * (ry * iz + iy * rz) + ix * (ry * rz - iy * iz)
+*ᶜ-assoc-helper₂ {rx} {ry} {ix} {iy} {rz} {iz} = ?
+-}
+
 
 *ᶜ-assoc :  Associative _*ᶜ_
---*ᶜ-assoc x y z = ? 
-*ᶜ-assoc (rx + ix i) (ry + iy i) (rz + iz i) = cong₂ _+_i *ᶜ-assoc-helper₁ *ᶜ-assoc-helper₂ 
+*ᶜ-assoc x y z = ? 
+--*ᶜ-assoc (rx + ix i) (ry + iy i) (rz + iz i) = cong₂ _+_i *ᶜ-assoc-helper₁ *ᶜ-assoc-helper₂ 
+
+
+*ᶜ-comm :  Commutative _*ᶜ_
+*ᶜ-comm = ?
+
+*ᶜ-idl : LeftIdentity 𝟙ᶜ _*ᶜ_
+*ᶜ-idl x = ?
+
+*ᶜ-+ᶜ-distl : _*ᶜ_ DistributesOverˡ _+ᶜ_
+*ᶜ-+ᶜ-distl x y z = ? 
+
+ωᶜ-n-0 : ∀ x → -ωᶜ x 0 ≡ 𝟙ᶜ
+ωᶜ-n-0 x = ?
+  
+ωᶜ-n-mn : ∀ x y → -ωᶜ x ((1 ℕ.+ x) ℕ.* y) ≡ 𝟙ᶜ
+ωᶜ-n-mn x y = ?
+
+*-inv-unique : ∀ x y → fromℕ (1 ℕ.+ x) * y ≡ 𝟙 → y ≡ inv x
+
+xsimp : ∀ x y → y ℕ.+ x ℕ.* suc y ≡ x ℕ.+ y ℕ.+ (x ℕ.* y)
+
+xt : ∀ x y → fromℕ (suc x ℕ.* suc y) * (inv x * inv y) ≡ 𝟙
+xt x y = cong (_* (inv x * inv y)) (fromℕ-* (suc x) _) 
+        ⊡ cong ((fromℕ (suc x) * fromℕ (suc y)) *_) (*ʳ-comm _ _)
+        ⊡ (*ʳ-assoc _ _ _)
+        ⊡ cong (fromℕ (suc x) *_) (sym (*ʳ-assoc _ _ _) ⊡ cong (_* inv _) (inv-mul _) ⊡ *ʳ-idl (inv x))
+        ⊡ inv-mul x
+
+xr : ∀ x y → inv x * inv y ≡ inv (y ℕ.+ x ℕ.* suc y)
+xr x y = *-inv-unique _ _ (xt x y)
+
+*-inv-prod : ∀ x y → inv x * inv y ≡ inv (x ℕ.+ y ℕ.+ (x ℕ.* y))  
+*-inv-prod x y = xr x y ⊡ cong inv (xsimp x y)
+
+
+ωᶜ-xy-xk : ∀ x y k → -ωᶜ (x ℕ.+ y ℕ.+ (x ℕ.* y)) ((1 ℕ.+ x) ℕ.* k) ≡ -ωᶜ y k
+ωᶜ-xy-xk x y k =
+    cong₂ _+_i (cong (cos ∘ -_) simp) (cong (sin ∘ -_) simp)
+    where
+      simp : fromℕ 2 * π * fromℕ (k ℕ.+ x ℕ.* k) / (x ℕ.+ y ℕ.+ x ℕ.* y) ≡
+             fromℕ 2 * π * fromℕ k / y
+      simp = (*ʳ-assoc _ _ _
+                 ⊡ cong (fromℕ 2 * π *_) 
+                        (cong₂ _*_ (fromℕ-* (1 ℕ.+ x) k ⊡ *ʳ-comm _ _) (sym (*-inv-prod x y))
+                         ⊡ *ʳ-assoc _ _ _
+                         ⊡ cong (_ *_) (sym (*ʳ-assoc _ _ _) ⊡ cong (_* _) (inv-mul _) ⊡ *ʳ-idl _))
+                 ⊡ sym (*ʳ-assoc _ _ _))
+
 
 ex : String
 ex = print-prog ([ kdata ℕ ]
+                 ++ kfun ℕ._+_
+                 ++ kfun ℕ._*_
+                 ++ [ kthm ℕ.*-distribˡ-+ ]
+                 ++ [ kthm ℕ.+-comm ]
+                 ++ [ kthm ℕ.+-assoc ]
+                 ++ [ kthm ℕ.*-identityʳ ]
                  -- Real
                  ++ [ kty ℝ ]
                  ++ [ kfun-ty (-_) ] 
                  ++ [ kfun-ty _+_ ] 
                  ++ [ kfun-ty _*_ ]
                  ++ [ kfun-ty fromℕ ] 
+                 ++ [ kfun-ty π ] 
+                 ++ [ kfun-ty inv ] 
+                 ++ [ kthm inv-mul ]
                  ++ [ kthm +ʳ-comm ]
                  ++ [ kthm *ʳ-comm ]
                  ++ [ kthm +ʳ-assoc ]
@@ -215,6 +331,24 @@ ex = print-prog ([ kdata ℕ ]
                  ++ [ kthm *ʳ-idl ]
                  ++ [ kthm +ʳ-inv ]
                  ++ [ kthm *ʳ-+-distl ]
+
+                 ++ [ kthm fromℕ-inj ]
+                 ++ [ kthm fromℕ-+ ]
+                 ++ [ kthm fromℕ-* ]
+
+                 ++ [ kfun-ty sin ]
+                 ++ [ kfun-ty cos ]
+                 ++ [ kthm sin[-x] ]
+                 ++ [ kthm cos[-x] ]
+                 ++ [ kthm sin[2πn] ]
+                 ++ [ kthm cos[2πn] ]
+                 ++ [ kthm sin[x+y] ]
+                 ++ [ kthm cos[x+y] ]
+                 --++ [ kthm *ʳ-[-]-distl ]
+                 --++ [ kthm *ʳ-[-]-distr ]
+                 --++ [ kthm -[x+y]≡-x-y  ]
+                 --++ [ kthm *ʳ-+-distr   ]
+
                  -- Complex
                  ++ [ kty ℂ ]
                  ++ [ kfun-ty _+_i ] 
@@ -222,12 +356,14 @@ ex = print-prog ([ kdata ℕ ]
                  ++ kfun im 
                  ++ [ kthm complex-eta ]
                  ++ kfun _+ᶜ_
+                 ++ kfun _*ᶜ_
                  ++ [ kthm +ᶜ-assoc ]
                  ++ [ kthm +ᶜ-comm ]
-                 ++ [ kthm *ʳ-[-]-distl ]
-                 ++ [ kthm *ʳ-[-]-distr ]
-                 ++ [ kthm -[x+y]≡-x-y  ]
-                 ++ [ kthm *ʳ-+-distr   ]
-                 ++ [ kgoal *ᶜ-assoc-helper₁   ]
+                 ++ [ kthm *-inv-unique  ]
+                 --++ [ kthm xsimp  ]
+                 ++ [ kthm xt  ]
+                 ++ [ kthm xr  ]
+                 ++ [ kgoal *-inv-prod  ]
+                 --++ [ kgoal ωᶜ-xy-xk  ]
                  )
 

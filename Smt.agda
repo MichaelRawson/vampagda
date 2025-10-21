@@ -19,6 +19,7 @@ Binder = Id × Ty
 Arg = Id × List Binder
   
 data Smt : Set where
+  dec-const : (name : Id) → Ty → Smt
   dec-sort : (name : Id) (level : ℕ) → Smt
   dec-type : (name : Id) (constructors : List Arg) → Smt
   dec-fun : (name : Id) (args : List Ty) → Ty → Smt
@@ -37,8 +38,8 @@ print-binders : List Binder → String
 print-binders = S.intersperse " " ∘ L.map (λ (n , ty) → printf "(%s %s)" n (print-ty ty))
 
 -- Turn binders into constant declaraions
-binders-const : List Binder → String
-binders-const = S.intersperse "\n" ∘ L.map (λ (n , ty) → printf "(declare-const %s %s)" n (print-ty ty))
+-- binders-const : List Binder → String
+-- binders-const = S.intersperse "\n" ∘ L.map (λ (n , ty) → printf "(declare-const %s %s)" n (print-ty ty))
 
 print-arg : Arg → String
 print-arg (n , bs) = printf "(%s %s)" n (print-binders bs)
@@ -57,8 +58,10 @@ print-exp (call x es) = printf "(%s %s)" x (print-exps es)
 
 {-# TERMINATING #-} -- This is fine, we just need to inline maps.
 print-smt : Smt → String
-print-smt (dec-sort name lvl) 
-  = printf "(declare-sort %s %u)" name lvl 
+print-smt (dec-const name ty)
+  = printf "(declare-const %s %s)" name (print-exp ty)
+print-smt (dec-sort name lvl)
+  = printf "(declare-sort %s %u)" name lvl
 print-smt (dec-type name constructors) 
   = printf "(declare-datatype %s (%s))" name (print-args constructors)
 print-smt (dec-fun name args ty)
@@ -67,7 +70,8 @@ print-smt (assert name vars body)
   = printf "(assert (! (forall (%s) %s) :named %s))" (print-binders vars) (print-exp body) name
 print-smt (assert-not name vars imps body) 
   = printf "%s\n%s\n(assert-not (! %s :named %s))" 
-          (binders-const vars) 
+          --(binders-const vars)
+          (print-smts $ L.map (λ (n , ty) → dec-const n ty) vars)
           (print-smts $ L.map (λ (n , e) → assert n [] e) imps)
           (print-exp body) name
 
