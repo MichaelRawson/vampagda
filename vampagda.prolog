@@ -121,10 +121,6 @@ space_then_agda(T) :- format(" ~@", [agda(T)]).
  * Proof printing
  ********************************************************************************/
 
-input_symmetry(_ = _, Out, maybe_sym(Out)) :- !.
-input_symmetry(_, Out, Out).
-input_symmetry(N-L, N-Out) :- input_symmetry(L, L, Out).
-
 enumerate_literals([], _, []).
 enumerate_literals([H|T], N, ['$LIT'(N)-H|E]) :-
   M is N + 1,
@@ -198,19 +194,20 @@ equality_resolution(Qs ==> P, Name, Proof) :-
   append([Xs, Lits], Args),
   Term =.. [Name|Args].
 
-prove(!Xs: Qs ==> P, input(Name), Proof) =>
-  maplist(input_symmetry, Qs, Ls),
-  append([Xs, Ls], Args),
-  Term =.. [Name|Args],
-  input_symmetry(P, Term, Proof).
+prove(!Xs: Qs ==> _, input(Name), Proof) =>
+  append([Xs, Qs], Args),
+  Proof =.. [Name|Args].
 prove(![]: ['$LIT'(0)-P] ==> P, negated_conjecture(_), Proof) => Proof = '$LIT'(0).
 prove(!_: F, flattening(Name), Proof) => variant(F, Name, Proof).
 prove(!_: F, cnf_transformation(Name), Proof) => variant(F, Name, Proof).
 prove(!_: F, duplicate_literal_removal(Name), Proof) => variant(F, Name, Proof).
+prove(!_: F, reorient_equations(Name), Proof) => variant(F, Name, Proof).
 prove(!_: F, resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
-prove(!_: F, subsumption_resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, forward_subsumption_resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, backward_subsumption_resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, superposition(P1, P2), Proof) => paramodulation(F, [P1, P2], Proof).
 prove(!_: F, forward_demodulation(P1, P2), Proof) => paramodulation(F, [P1, P2], Proof).
+prove(!_: F, backward_demodulation(P1, P2), Proof) => paramodulation(F, [P1, P2], Proof).
 prove(!_: F, equality_resolution(Name), Proof) => equality_resolution(F, Name, Proof).
 prove(!_: F, trivial_inequality_removal(Name), Proof) => equality_resolution(F, Name, Proof).
 prove(_, Record, Proof) => Proof = '$HOLE'(Record).
@@ -307,17 +304,6 @@ print_prelude(Goal) :-
   format("\
 open import Relation.Binary.PropositionalEquality
 
-record MaybeSym (A B : Set) : Set where
-  field
-    maybe_sym : A → B
-open MaybeSym {{...}} public
-
-instance
-  YesSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (r ≡ l)
-  YesSym = record {maybe_sym = sym}
-  NoSym : {A : Set} → {l r : A} → MaybeSym (l ≡ r) (l ≡ r)
-  NoSym = record {maybe_sym = λ x → x}
-
 postulate
   iota : Set
 "),
@@ -348,8 +334,7 @@ main :-
   forall(input(Name, Formula, Inference), process_input(Name, Formula, Inference, Goal)),
   print_prelude(Goal),
   step(Target, ![]: [] ==> Goal, _),
-  input_symmetry(Goal, Target, Term),
-  format("~@ where\n", [agda(Term)]),
+  format("~@ where\n", [agda(Target)]),
   forall(step(Name, Horn, Record), print_step(Name, Horn, Record)),
   !.
 
