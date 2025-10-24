@@ -12,4 +12,6 @@
 (assert (forall ((x nat) (y nat)) (= (plus x y) (plus y x))))
 
 ; goal
-(assert-not (forall ((x nat) (y nat)) (= (plus x (s y)) (s (plus x y)))))
+(declare-const x nat)
+(declare-const y nat)
+(assert-not (= (plus x (s y)) (s (plus x y))))

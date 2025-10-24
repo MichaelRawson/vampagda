@@ -1,6 +1,7 @@
 :- consult(tptp).
 :- dynamic(input/3).
 :- dynamic(step/3).
+:- dynamic(type/2).
 
 % for writing Horn clauses: binds slightly tighter than !
 :- op(399, xfx, ==>).
@@ -42,9 +43,12 @@ contains_function(Horn, F, N) :-
   T \== Atom,
   functor(T, F, N).
 
-% strip sort information from quantifiers and add a leading ![]: if there is none
-universal(!X: F, !Y: F) :- !, maplist(ignore_sort, X, Y).
-universal(F, ![]: F).
+implicit_iota(X : S, R) => R = (X : S).
+implicit_iota(X, R) => R = (X : $i).
+
+% add a leading ![]: if there is none and ensure all types are annotated
+ensure_universal(!X: F, !Y: F) :- !, maplist(implicit_iota, X, Y).
+ensure_universal(F, ![]: F).
 
 % consider both orientations of a literal on backtracking
 symmetric(F, F, Premise, Premise).
@@ -91,11 +95,16 @@ replace_all(From, To, [S|Ss], [T|Ts], [C|Cs]) :-
 % print agda terms
 % Horn clauses
 agda(![]: F) => agda(F).
-agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
+agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda_varsort, Xs), agda(F)]).
 agda([] ==> P) => agda(P).
 agda([Q|Qs] ==> P) => format("~@ → ~@", [agda(Q), agda(Qs ==> P)]).
 % equations
 agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
+% type declarations
+agda(Domain > Range) => format("~@ -> ~@", [agda(Domain), agda(Range)]).
+agda(X * Y) => format("~@ -> ~@", [agda(X), agda(Y)]).
+% sort annotations usually discarded
+agda(X : _) => agda(X).
 % variables should be bound with Prolog numbervars first
 agda('$VAR'(N)) => format("x~d", [N]).
 % named literals
@@ -109,6 +118,8 @@ agda('$SYM'(L)) => format("(sym ~@)", [agda(L)]).
 agda('$TRANS'(L, R)) => format("(trans ~@ ~@)", [agda(L), agda(R)]).
 agda('$SUBST'(C, E, R)) => format("(subst ~@ ~@ ~@)", [agda(C), agda(E), agda(R)]).
 agda('$CONTEXT'(C)) => format("(λ ❌ → ~@)", [agda(C)]).
+agda($i) => format("ɩ").
+agda($o) => format("Set").
 % general terms
 agda(T), nonvar(T) =>
   T =.. [F|Args],
@@ -116,6 +127,7 @@ agda(T), nonvar(T) =>
   ; format("(~w~@)", [F, maplist(space_then_agda, Args)])).
 
 space_then_agda(T) :- format(" ~@", [agda(T)]).
+space_then_agda_varsort(X : S) :- format(" (~@ : ~@)", [agda(X), agda(S)]).
 
 /********************************************************************************
  * Proof printing
@@ -227,8 +239,15 @@ simplify(T, S) :-
   maplist(simplify, Ts, Ss),
   S =.. [F|Ss].
 
-inhabit(X) :- nonvar(X).
-inhabit(X) :- var(X), X = '$HOLE'.
+inhabit(Xs, X, T) :- member(X : T, Xs).
+inhabit(_, X, T) :- type(X, T).
+inhabit(_, '$HOLE', _).
+
+fill_remaining_variables(Xs, X : T), var(X) => inhabit(Xs, X, T).
+fill_remaining_variables(Xs, T), nonvar(T) =>
+  T =.. [_|Ts],
+  maplist(fill_remaining_variables(Xs), Ts).
+fill_remaining_variables(_, _) => true.
 
 print_step(Name, !Xs: Qs ==> P, Record) :-
   numbervars(Xs),
@@ -238,8 +257,7 @@ print_step(Name, !Xs: Qs ==> P, Record) :-
     [Name, agda(!Xs: Qs ==> P)]
   ),
   prove(!Xs: Ls ==> P, Record, Proof),
-  term_variables(Proof, Vs),
-  maplist(inhabit, Vs),
+  fill_remaining_variables(Xs, Proof),
   simplify(Proof, Simplified),
   format(
     "  ~w~@~@ = ~@\n",
@@ -254,7 +272,7 @@ load(_, conjecture, _, _) :- !.
 load(Name, _, Formula, Record) :- assert(input(Name, Formula, Record)).
 
 load(end_of_file) :- !.
-load(tff(_, type, _)) :- !, load_all.
+load(tff(_, type, F : T)) :- !, assert(type(F, T)), load_all.
 load(tff(Name, Role, Formula, Record)) :- load(Name, Role, Formula, Record), load_all.
 load(fof(Name, Role, Formula, Record)) :- load(Name, Role, Formula, Record), load_all.
 
@@ -267,7 +285,7 @@ find_goal(Goal) :-
   ground(Negated),
   negation(Negated, Goal),
   !.
-find_goal(falsum).
+find_goal(⊥).
 
 add_goal(P, _) :- nonvar(P).
 add_goal(P, Goal) :- var(P), P = Goal.
@@ -292,12 +310,6 @@ function(F, N) :-
   step(_, Horn, _),
   contains_function(Horn, F, N).
 
-iota_n_times(0) :- !.
-iota_n_times(N) :-
-  format("iota -> "),
-  M is N - 1,
-  iota_n_times(M).
-
 print_prelude(Goal) :-
   getenv("VAMPAGDA_PRELUDE", _),
   !,
@@ -305,25 +317,34 @@ print_prelude(Goal) :-
 open import Relation.Binary.PropositionalEquality
 
 postulate
-  iota : Set
+  ɩ : Set
 "),
-  findall(P/N, predicate(P, N), Predicates),
-  sort(Predicates, UniquePredicates),
-  forall(member(P/N, UniquePredicates), format("  ~w : ~@Set\n", [P, iota_n_times(N)])),
-  findall(F/N, function(F, N), Functions),
-  sort(Functions, UniqueFunctions),
-  forall(member(F/N, UniqueFunctions), format("  ~w : ~@iota\n", [F, iota_n_times(N)])),
+  forall(type(Name, Type), format("  ~w : ~@\n", [Name, agda(Type)])),
   forall(step(_, Formula, input(Name)), (numbervars(Formula), format("  ~w : ~@\n", [Name, agda(Formula)]))),
   format("\n\nvampagda-goal : ~@\nvampagda-goal = ", [agda(Goal)]).
 print_prelude(_).
 
+default_type(Range, 0, Range).
+default_type(Range, 1, $i > Range).
+default_type(Range, N, ($i * Domain) > Range) :-
+  N > 1,
+  M is N - 1,
+  default_type(Range, M, Domain > Range).
+
+ensure_typed(_, Symbol, _) :- type(Symbol, _), !.
+ensure_typed(Range, Symbol, Arity) :-
+  default_type(Range, Arity, Type),
+  assert(type(Symbol, Type)).
+
 process_input(Name, Formula, Inference, Goal) :-
-  universal(Formula, !Xs: F),
+  ensure_universal(Formula, !Xs: F),
   horn(F, Qs ==> P),
   add_goal(P, Goal),
   process_inference(Inference, Record),
   namespace_step(Name, Namespaced),
-  assert(step(Namespaced, !Xs: Qs ==> P, Record)).
+  assert(step(Namespaced, !Xs: Qs ==> P, Record)),
+  forall(contains_function(!Xs: Qs ==> P, Function, Arity), ensure_typed($i, Function, Arity)),
+  forall(contains_predicate(!Xs: Qs ==> P, Predicate, Arity), ensure_typed($o, Predicate, Arity)).
 
 main :-
   % load the proof into `input` tuples in the Prolog database
