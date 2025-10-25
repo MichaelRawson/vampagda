@@ -299,8 +299,9 @@ namespace_axiom(Name, Name).
 
 process_inference(file(_, Name), input(Namespaced)) :- namespace_axiom(Name, Namespaced).
 process_inference(inference(Rule, _, Premises), Record) :-
+  Rule =.. [RuleName|_],
   maplist(namespace_step, Premises, Namespaced),
-  Record =.. [Rule|Namespaced].
+  Record =.. [RuleName|Namespaced].
 
 predicate(P, N) :-
   step(_, Horn, _),
