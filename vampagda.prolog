@@ -52,7 +52,7 @@ ensure_universal(F, ![]: F).
 
 % consider both orientations of a literal on backtracking
 symmetric(F, F, Premise, Premise).
-symmetric(L = R, R = L, Premise, '$SYM'(Premise)).
+symmetric(L = R, R = L, Premise, sym(Premise)).
 
 /*
 Is it possible to make S into T by rewriting From into To?
@@ -114,9 +114,6 @@ agda('$LIT'(N)-_) => format("l~d", [N]).
 agda('$HOLE') => format("?").
 agda('$HOLE'(Step)) => format("? -- ~p", [Step]).
 % known terms
-agda('$SYM'(L)) => format("(sym ~@)", [agda(L)]).
-agda('$TRANS'(L, R)) => format("(trans ~@ ~@)", [agda(L), agda(R)]).
-agda('$SUBST'(C, E, R)) => format("(subst ~@ ~@ ~@)", [agda(C), agda(E), agda(R)]).
 agda('$CONTEXT'(C)) => format("(λ ❌ → ~@)", [agda(C)]).
 agda($i) => format("ɩ").
 agda($o) => format("Set").
@@ -172,7 +169,7 @@ resolution(Qs ==> P, Main, Side, Proof) :-
 resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent1, Parent2, Proof).
 resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent2, Parent1, Proof).
 
-rewrite(From, To, EqProof, LBefore, LAfter, LProof, '$SUBST'('$CONTEXT'(Context), EqProof, LProof)) :-
+rewrite(From, To, EqProof, LBefore, LAfter, LProof, subst('$CONTEXT'(Context), EqProof, LProof)) :-
   replace_under(From, To, LBefore, LAfter, Context).
 
 rewrite_literal_back(From, To, EqTerm, Qs, After, Proof) :-
@@ -189,7 +186,7 @@ paramodulation(Qs ==> PAfter, Main, Side, Proof) :-
   symmetric(L = R, From = To, SideTerm, RwTerm),
   symmetric(P, PBefore, PTerm, MainTerm),
   rewrite(From, To, RwTerm, PBefore, PAfter, MainTerm, Proof),
-  match_literals(Rs, Qs, MainLits, rewrite_literal_back(From, To, '$SYM'(RwTerm), Qs)),
+  match_literals(Rs, Qs, MainLits, rewrite_literal_back(From, To, sym(RwTerm), Qs)),
   !,
   append([Xs, MainLits], MainArgs),
   PTerm =.. [Main|MainArgs].
@@ -224,16 +221,24 @@ prove(!_: F, equality_resolution(Name), Proof) => equality_resolution(F, Name, P
 prove(!_: F, trivial_inequality_removal(Name), Proof) => equality_resolution(F, Name, Proof).
 prove(_, Record, Proof) => Proof = '$HOLE'(Record).
 
-simplify('$SYM'('$SYM'(T)), S) :- simplify(T, S).
-simplify('$SUBST'(C, _, R), S) :-
+simplify(sym(sym(T)), S) :- simplify(T, S).
+simplify(subst(C, _, R), S) :-
   free_of_term(❌, C),
   simplify(R, S).
-simplify('$SUBST'('$CONTEXT'(C = ❌), E, R), S) :-
+simplify(subst('$CONTEXT'(C = ❌), E, R), S) :-
   free_of_term(❌, C),
-  simplify('$TRANS'(R, E), S).
-simplify('$SUBST'('$CONTEXT'(❌ = C), E, R), S) :-
+  simplify(trans(R, E), S).
+simplify(subst('$CONTEXT'(❌ = C), E, R), S) :-
   free_of_term(❌, C),
-  simplify('$TRANS'('$SYM'(E), R), S).
+  simplify(trans(sym(E), R), S).
+simplify(subst('$CONTEXT'(P = Q), E, R), S) :-
+  free_of_term(❌, P),
+  simplify(trans(R, cong('$CONTEXT'(Q), E)), S).
+simplify(subst('$CONTEXT'(P = Q), E, R), S) :-
+  free_of_term(❌, Q),
+  simplify(trans(cong('$CONTEXT'(P), sym(E)), R), S).
+simplify(subst('$CONTEXT'(P = Q), E, R), S) :-
+  simplify(trans(trans(cong('$CONTEXT'(P), sym(E)), R), cong('$CONTEXT'(Q), E)), S).
 simplify(T, S) :-
   T =.. [F|Ts],
   maplist(simplify, Ts, Ss),
