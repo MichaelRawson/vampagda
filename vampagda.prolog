@@ -108,8 +108,10 @@ agda('$LIT'(N)-_) => format("l~d", [N]).
 agda('$FAILED'(Step)) => format("? -- ~p", [Step]).
 % known terms
 agda('$CONTEXT'(C)) => format("(λ ❌ → ~@)", [agda(C)]).
+agda('$PROJ'(P)) => format("(λ { ~@ → x ; x → x })", [agda(P)]).
 agda($i) => format("ɩ").
 agda($o) => format("Set").
+agda($tType) => format("Set").
 % general terms
 agda(T), nonvar(T) =>
   T =.. [F|Args],
@@ -223,6 +225,23 @@ equality_resolution(Qs ==> P, Name, Proof) :-
   !,
   use_premise(Name, Xs, Lits, Term).
 
+% unify rhs with '_'
+blank(_, '_').
+% pattern-match at this argument position and call it 'x'
+pattern_match([L|Ls], [R|_], L, R, [x|Ps]) :- maplist(blank, Ls, Ps).
+% no match at this argument position, continue
+pattern_match([_|Ls], [_|Rs], L, R, ['_'|Ps]) :- pattern_match(Ls, Rs, L, R, Ps).
+
+ta_injectivity(Qs ==> P, Name, Proof) :-
+  step(Name, !Xs: Rs ==> (L = R), _),
+  match_literals(Rs, Qs, Lits, no_alternative),
+  use_premise(Name, Xs, Lits, EqTerm),
+  L =.. [Constructor|LArgs],
+  R =.. [Constructor|RArgs],
+  symmetric(P, LProj = RProj, cong('$PROJ'(Pattern), EqTerm), Proof),
+  pattern_match(LArgs, RArgs, LProj, RProj, Fields),
+  Pattern =.. [Constructor|Fields].
+
 % the big ol' dispatch based on the inference rule
 %
 % inputs can be used directly
@@ -245,6 +264,8 @@ prove(!_: F, backward_demodulation(P1, P2), Proof) => paramodulation(F, P1, P2, 
 % ER-like things
 prove(!_: F, equality_resolution(Name), Proof) => equality_resolution(F, Name, Proof).
 prove(!_: F, trivial_inequality_removal(Name), Proof) => equality_resolution(F, Name, Proof).
+% term algebra things
+prove(!_: F, term_algebras_injectivity_(Name), Proof) => ta_injectivity(F, Name, Proof).
 % give up
 prove(_, Record, Proof) => Proof = '$FAILED'(Record).
 
@@ -429,6 +450,7 @@ main :-
   print_prelude(Goal),
   % at least one step should be the Goal
   step(Target, ![]: [] ==> Goal, _),
+  !,
   % this is what we want to give as "the answer"
   format("~@ where\n", [agda(Target)]),
   % then print justifications for each step
