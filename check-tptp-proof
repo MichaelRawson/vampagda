@@ -15,7 +15,7 @@ sed -i 's/trans/trans_/g' logs/$proof
 # Agda is fussy about filenames like SYN095-1.002.agda
 translated=`basename $1 .p | tr . -`.agda
 
-VAMPAGDA_PRELUDE=1 swipl vampagda.prolog < logs/$proof > logs/$translated
+VAMPAGDA_STANDALONE=1 swipl vampagda.prolog < logs/$proof > logs/$translated
 if [ $? -ne 0 ]
 then
 	echo "proof translation failed"
