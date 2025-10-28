@@ -2,6 +2,7 @@
 :- dynamic(input/3).
 :- dynamic(step/3).
 :- dynamic(type/2).
+:- dynamic(defined/1).
 
 % for writing Horn clauses: binds slightly tighter than !
 :- op(399, xfx, ==>).
@@ -92,6 +93,9 @@ agda(![]: F) => agda(F).
 agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda_varsort, Xs), agda(F)]).
 agda([] ==> P) => agda(P).
 agda([Q|Qs] ==> P) => format("~@ → ~@", [agda(Q), agda(Qs ==> P)]).
+% lambdas
+agda(^[]: F) => agda(F).
+agda(^Xs: F) => format("λ~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
 % equations
 agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
 % type declarations
@@ -246,26 +250,28 @@ ta_injectivity(Qs ==> P, Name, Proof) :-
 %
 % inputs can be used directly
 prove(!Xs: Qs ==> _, input(Name), Proof) => use_premise(Name, Xs, Qs, Proof).
+% definitions follow from reflexivity
+prove(_, definition_introduction(_), Proof) => Proof = refl.
 % the negated conjecture ends up as P => P, which is the identity function
 prove(![]: ['$LIT'(0)-P] ==> P, negated_conjecture(_), Proof) => Proof = '$LIT'(0).
 % various things that should be trivial
-prove(!_: F, flattening(Name), Proof) => variant(F, Name, Proof).
-prove(!_: F, cnf_transformation(Name), Proof) => variant(F, Name, Proof).
-prove(!_: F, duplicate_literal_removal(Name), Proof) => variant(F, Name, Proof).
-prove(!_: F, reorient_equations(Name), Proof) => variant(F, Name, Proof).
+prove(!_: F, flattening([Name]), Proof) => variant(F, Name, Proof).
+prove(!_: F, cnf_transformation([Name]), Proof) => variant(F, Name, Proof).
+prove(!_: F, duplicate_literal_removal([Name]), Proof) => variant(F, Name, Proof).
+prove(!_: F, reorient_equations([Name]), Proof) => variant(F, Name, Proof).
 % resolution-like things
-prove(!_: F, resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
-prove(!_: F, forward_subsumption_resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
-prove(!_: F, backward_subsumption_resolution(P1, P2), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, forward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, backward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 % paramodulation-like things
-prove(!_: F, superposition(P1, P2), Proof) => paramodulation(F, P1, P2, Proof).
-prove(!_: F, forward_demodulation(P1, P2), Proof) => paramodulation(F, P1, P2, Proof).
-prove(!_: F, backward_demodulation(P1, P2), Proof) => paramodulation(F, P1, P2, Proof).
+prove(!_: F, superposition([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
+prove(!_: F, forward_demodulation([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
+prove(!_: F, backward_demodulation([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
 % ER-like things
-prove(!_: F, equality_resolution(Name), Proof) => equality_resolution(F, Name, Proof).
-prove(!_: F, trivial_inequality_removal(Name), Proof) => equality_resolution(F, Name, Proof).
+prove(!_: F, equality_resolution([Name]), Proof) => equality_resolution(F, Name, Proof).
+prove(!_: F, trivial_inequality_removal([Name]), Proof) => equality_resolution(F, Name, Proof).
 % term algebra things
-prove(!_: F, term_algebras_injectivity_(Name), Proof) => ta_injectivity(F, Name, Proof).
+prove(!_: F, term_algebras_injectivity_([Name]), Proof) => ta_injectivity(F, Name, Proof).
 % give up
 prove(_, Record, Proof) => Proof = '$FAILED'(Record).
 
@@ -316,10 +322,19 @@ fill_remaining_variables(Xs, T), nonvar(T) =>
   maplist(fill_remaining_variables(Xs), Ts).
 fill_remaining_variables(_, _) => true.
 
+% if required for the rest of the step, introduce a definition
+introduce_definition_if_necessary(definition_introduction(F), _, L = R) =>
+  select(T, [L, R], [Definition]),
+  T =.. [F|Xs],
+  !,
+  format("  ~w = ~@\n", [F, agda(^Xs: Definition)]).
+introduce_definition_if_necessary(_, _, _) => true.
+
 % reconstruct and print a single proof step
 print_step(Name, !Xs: Qs ==> P, Record) :-
   numbervars(Xs),
   enumerate_literals(Qs, Ls),
+  introduce_definition_if_necessary(Record, Xs, P),
   format(
     "  ~w : ~@\n",
     [Name, agda(!Xs: Qs ==> P)]
@@ -381,12 +396,14 @@ namespace_axiom(Name, Namespaced) :-
 % if not running standalone
 namespace_axiom(Name, Name).
 
-% transform file(...) and inference(...) records into an appropriate unified record
+% transform various proof records into an appropriate unified record
 process_inference(file(_, Name), input(Namespaced)) :- namespace_axiom(Name, Namespaced).
 process_inference(inference(Rule, _, Premises), Record) :-
   Rule =.. [RuleName|_],
   maplist(namespace_step, Premises, Namespaced),
-  Record =.. [RuleName|Namespaced].
+  Record =.. [RuleName|[Namespaced]].
+process_inference(introduced(definition, [new_symbols(_, [F])], _), definition_introduction(F)) :-
+  assert(defined(F)).
 
 % if running standalone for testing, print a suitable prelude
 print_prelude(Goal) :-
@@ -398,7 +415,7 @@ open import Relation.Binary.PropositionalEquality
 postulate
   ɩ : Set
 "),
-  forall(type(Name, Type), format("  ~w : ~@\n", [Name, agda(Type)])),
+  forall((type(Name, Type), \+defined(Name)), format("  ~w : ~@\n", [Name, agda(Type)])),
   forall(step(_, Formula, input(Name)), (numbervars(Formula), format("  ~w : ~@\n", [Name, agda(Formula)]))),
   format("\n\nvampagda-goal : ~@\nvampagda-goal = ", [agda(Goal)]).
 % otherwise do nothing
