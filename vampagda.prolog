@@ -263,6 +263,7 @@ prove(!_: F, reorient_equations([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, forward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, backward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
+prove(!_: F, forward_literal_rewriting([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 % paramodulation-like things
 prove(!_: F, superposition([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
 prove(!_: F, forward_demodulation([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
