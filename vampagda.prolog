@@ -184,6 +184,16 @@ resolution(Qs ==> P, Main, Side, Proof) :-
 resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent1, Parent2, Proof).
 resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent2, Parent1, Proof).
 
+unit_resulting_resolution(Ls, _, P, Proof) :-
+  symmetric(P, Goal, N, Proof),
+  member(N-Goal, Ls).
+unit_resulting_resolution(Ls, Premises, P, Proof) :-
+  symmetric(P, Goal, Term, Proof),
+  select(Use, Premises, Remaining),
+  step(Use, !Xs: Qs ==> Goal, _),
+  maplist(unit_resulting_resolution(Ls, Remaining), Qs, SubProofs),
+  use_premise(Use, Xs, SubProofs, Term).
+
 % give a proof term (simplified later) for rewriting:
 % From -> To (justified by EqProof)
 % in LBefore (justified by LProof)
@@ -264,6 +274,8 @@ prove(!_: F, resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, forward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, backward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, forward_literal_rewriting([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
+% unit resulting resolution
+prove(!_: Qs ==> P, unit_resulting_resolution(Premises), Proof) => unit_resulting_resolution(Qs, Premises, P, Proof).
 % paramodulation-like things
 prove(!_: F, superposition([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
 prove(!_: F, forward_demodulation([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
