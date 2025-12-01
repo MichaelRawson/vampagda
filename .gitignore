@@ -1,3 +1,5 @@
 /Problems
 /Axioms
 *.agdai
+*.p
+*.smt2
