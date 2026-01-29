@@ -90,7 +90,7 @@ Given the audience, at this point we would like to make a few clarifications abo
 \begin{description}
 	\item[Fully automatic.] \vampire is a completely automated push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.
 \item[No magic.] The validity of a statement in first-order logic is undecidable in theory and hard in practice. \vampire is very good at proving theorems and can even disprove some non-theorems, but still may not terminate.
-\item[Classical logic.] \vampire is a classical system. The law of the excluded middle and other dicta of classical first-order logic --- such as the non-emptiness of domains --- are baked very deeply into the system and cannot be disabled.
+\item[Classical first-order logic.] \vampire is a classical system. The law of the excluded middle and other dicta of classical logic --- such as the non-emptiness of domains --- are baked very deeply into the system and cannot be disabled. Similarly, \vampire draws a hard line between \emph{terms}, which are spoken about, and \emph{formulas}, which do the speaking.
 \item[Soundness] \vampire has no proof terms, kernel, or similar safety mechanism, and its proofs are simply a series of steps in its internal calculus that should be treated as \emph{untrusted}.
 \end{description}
 
@@ -124,7 +124,45 @@ The full version of each rule can be seen as first (partially) instantiating uni
 \todo[inline]{The A-transformation, et al}
 
 \section{Method}
-\todo[inline]{What we're doing: fragment}
+Using \vampire as a hammer for Agda does not seem to be immediately workable.
+\vampire cannot process everything in Agda's vocabulary, and Agda will not accept \vampire's classical proofs, even if we get one.
+Agda also lacks the automation required to do Sledgehammer-style proof reconstruction~\cite{sledgehammer} from a set of premises minimised by \vampire.
+However, by restricting \emph{both} systems to a common language, we can give Agda goals directly to \vampire and translate \vampire's proofs directly to an Agda proof term.
+\\
+\\
+\noindent
+\fbox{
+\begin{minipage}{\textwidth}
+\textbf{Observation 1.}
+Many useful Agda premises and goals are of the form $\forall \bar{x}.~R_1 \to R_2 \to \ldots \to R_n$, where every $R_i$ is an atomic type.
+This corresponds to the Horn fragment of FOL.
+\end{minipage}
+}
+\\
+
+If we restrict ourselves to Agda terms of this shape, it is often possible to translate these terms into logical formulas in the Horn fragment (Section~\ref{sec:agda-to-vampire}).
+But what to do with the proof that we get back from \vampire, if all goes well?
+This leads us to another observation.
+\\
+\\
+\noindent
+\fbox{
+\begin{minipage}{\textwidth}
+\textbf{Observation 2.}
+\vampire's inference rules conclude Horn clauses if the premises are also Horn.
+Furthermore, inferences are often constructively valid if restricted to Horn clauses.
+\end{minipage}
+}
+\\
+
+Then, if we are only a little fortunate, an Agda hole can be translated into Horn premises and a Horn conjecture that \vampire can attempt, and a resulting Horn proof can be translated back into constructive Agda terms (Section~\ref{sec:vampire-to-agda}), automatically filling the hole.
+We will now be precise about the details of this round-trip.
+
+\subsection{Translating Agda Terms to Horn Clauses}
+\todo[inline]{How exactly is this done? No practical machinery etc yet, just theory.}
+\subsection{Massaging the Proof}
+\todo[inline]{The A-transformation}
+\subsection{Translating Vampire Proofs to Agda Terms}
 
 \section{Implementation}
 \todo[inline]{Prolog script, some discussion of (merits) thereof}
