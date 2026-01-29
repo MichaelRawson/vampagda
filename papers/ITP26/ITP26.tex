@@ -1,4 +1,5 @@
 \documentclass[a4paper,UKenglish,cleveref,autoref]{lipics-v2021}
+\usepackage{mathpartir}
 \usepackage{todonotes}
 \usepackage{xspace}
 %This is a template for producing LIPIcs articles.
@@ -62,13 +63,14 @@
 
 \begin{document}
 \newcommand{\vampire}{\textsc{Vampire}\xspace}
+\newcommand{\mgu}{\mathrm{mgu}}
 
 \maketitle
 
 \begin{abstract}
 There is a mismatch between the constructive dependently-typed logic used by many proof assistants and the classical first-order logic used by many automated theorem provers (ATPs).
 This is unfortunate, as we would like to use ATPs for proof goals encountered when using a proof assistant.
-However, by restricting the interchange language to the XX fragment we show that ATP proofs can be translated in a straightforward way to constructive proofs.
+However, by restricting the interchange language to the (equational) Horn fragment, ATP proofs can be translated in a straightforward way to constructive proofs.
 We demonstrate the technique with a prototype system for Agda which feeds proof obligations to the ATP system \vampire, then translates the resulting classical proof back into a constructive proof term.
 The engineering required is not onerous, and we expect this approach to transfer to other ATP systems and proof assistants.
 \end{abstract}
@@ -79,6 +81,45 @@ The engineering required is not onerous, and we expect this approach to transfer
 \todo[inline]{Agda and its logic, existing automation}
 \subsection{The \vampire Automated Theorem Prover}
 \todo[inline]{\vampire and its logic, the superposition calculus, extensions, use in ``hammer'' systems}
+\vampire~\cite{vampire,vampire-diary} is a successful automated theorem prover for classical first-order logic with equality.
+It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic or inductively-defined data) and for higher-order logic, but we use only the first-order core here.
+We chose \vampire for this work because one author was familiar with it, but we expect that this work could be succesfully transplanted on to another ATP system that uses a similar calculus, such as include E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
+Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
+\vampire also has potential for further extensions (Section~\cite{sec:limitations-extensions}), further improving both its ability to prove theorems and handle Agda proof goals.
+Given the audience, at this point we would like to make a few clarifications about \vampire:
+\begin{description}
+	\item[Fully automatic.] \vampire is a completely automated push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.
+\item[No magic.] The validity of a statement in first-order logic is undecidable in theory and hard in practice. \vampire is very good at proving theorems and can even disprove some non-theorems, but still may not terminate.
+\item[Classical logic.] \vampire is a classical system. The law of the excluded middle and other dicta of classical first-order logic --- such as the non-emptiness of domains --- are baked very deeply into the system and cannot be disabled.
+\item[Soundness] \vampire has no proof terms, kernel, or similar safety mechanism, and its proofs are simply a series of steps in its internal calculus that should be treated as \emph{untrusted}.
+\end{description}
+
+\vampire, like other saturation-based ATPs, works by refutation.
+Given an input containing axioms and a conjecture, the conjecture is negated and added to the axioms to form an input set of formulae.
+These formulae are then preprocessed into \emph{clause normal form} (CNF), a set of \emph{clauses} where each clause is a universally-quantified disjunction of literals.
+\emph{Search} now begins: \vampire applies the inference rules of its calculus to derive more and more consequences of the clauses, working fairly so that a proof --- if it exists --- will eventually be found.
+When \vampire derives the empty clause (falsum), it has proved that the original conjecture is a theorem of the input axioms.
+
+\vampire implements the \emph{superposition} calculus~\cite{handbook}, a complete calculus for classical first-order logic with special treatment for the equality predicate.
+For the sake of efficiency the calculus has many restrictions on rules, but for our purposes this can be ignored.
+The relevant inference rules are as follows:
+\begin{mathpar}
+\inferrule{L \vee C \\ \lnot L' \vee D}{\sigma(C \vee D)}\quad\textsc{Resolution}
+\and
+\inferrule{L \vee L' \vee C}{\sigma(L \vee C)}\quad\textsc{Factoring}
+\and
+\inferrule{l = r \vee C \\ L[l'] \vee D}{\sigma({L[r] \vee C \vee D})}\quad\textsc{Superposition}
+\and
+\inferrule{s \neq t \vee C}{\sigma(C)}\quad\textsc{Equality Resolution}
+\end{mathpar}
+where the substitution $\sigma$ is  $\mgu(L, L')$ in \textsc{Resolution} and \textsc{Factoring}, $\mgu(l, l')$ in \textsc{Superposition}, and $\mgu(s, t)$ in \textsc{Equality Resolution}.
+The function $\mgu(s, t)$ computes the \emph{most general unifier} of $s$ and $t$, which is unique in first-order logic.
+A unifier of $s$ and $t$ is a mapping from variables to terms such that $\sigma(s)$ is identical to $\sigma(t)$.
+
+To build intuition for these rules, it is helpful to imagine that the unified terms and literals are already identical in the premises.
+\textsc{Resolution} can then be seen as case analysis on the Boolean $L$, \textsc{Factoring} as an application of the identity $(p \vee p) \equiv p$, \textsc{Superposition} as conditional rewriting, and \textsc{Equality Resolution} as removing an obviously-false literal $t \neq t$ from a clause.
+The full version of each rule can be seen as first (partially) instantiating universal quantifiers according to $\sigma$, then applying the rule without unification.
+
 \subsection{Proof Transformation}
 \todo[inline]{The A-transformation, et al}
 
@@ -96,6 +137,7 @@ The engineering required is not onerous, and we expect this approach to transfer
 \todo[inline]{What is desired from automatically-generated Agda proofs? Explicit proof steps versus Agda niceties.}
 
 \section{Limitations and Extensions}
+\label{sec:limitations-extensions}
 \todo[inline]{Future work TBD}
 
 \section{Related Work}
