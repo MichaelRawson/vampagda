@@ -1,4 +1,5 @@
 SRC := ITP26.tex \
+			 intro.tex \
 			 ITP26.bib  
 
 all: ITP26.pdf
