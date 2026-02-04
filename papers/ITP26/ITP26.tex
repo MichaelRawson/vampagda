@@ -79,29 +79,41 @@ The engineering required is not onerous, and we expect this approach to transfer
 
 
 \section{Background}
+We assume general familiarity with classical first-order logic~\cite{smullyan} and with dependently-typed interactive theorem proving~\cite{what}.
+We will make use of the Horn fragment~\cite{horn} of first-order logic, which we now briefly recall.
+
+An \emph{atom} $P(t_1, \ldots, t_n)$ is a predicate $P$ applied to terms $t_i$, and a \emph{literal} is either an atom $A$ or its negation $\lnot A$.
+Equations $s = t$ are merely a special atom with two arguments.
+A first-order \emph{clause} is a universally-quantified disjunction of literals, from which we will usually elide the quantifiers and write $L_1 \vee ... \vee L_n$.
+A Horn clause is a clause with no more than one positive literal.
+We distinguish between \emph{definite} clauses with \emph{exactly} one positive literal, and \emph{goal} clauses with \emph{no} positive literals.
+A definite clause can be written as an implication $P_1, \ldots, P_n \to Q$, where each $P_i$ and $Q$ are atoms.
+Naturally, a goal clause can then be written $P_1, \ldots, P_n \to \bot$, although it is really the clause $\lnot P_1 \vee \ldots \vee \lnot P_n$.
+
 \subsection{The Agda Proof Assistant}
 \todo[inline]{Agda and its logic, existing automation}
 \subsection{The \vampire Automated Theorem Prover}
 \todo[inline]{\vampire and its logic, the superposition calculus, extensions, use in ``hammer'' systems}
 \vampire~\cite{vampire,vampire-diary} is a successful automated theorem prover for classical first-order logic with equality.
 It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic or inductively-defined data) and for higher-order logic, but we use only the first-order core here.
-We chose \vampire for this work because one author was familiar with it, but we expect that this work could be succesfully transplanted on to another ATP system that uses a similar calculus, such as include E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
+We chose \vampire for this work because one author was familiar with its behaviour, but we expect that this work could be succesfully transplanted on to another ATP system that uses a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
 Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
-\vampire also has potential for further extensions (Section~\cite{sec:limitations-extensions}), further improving both its ability to prove theorems and handle Agda proof goals.
+\vampire also has potential for further extensions (\cref{sec:limitations-extensions}), further improving both its ability to prove theorems and handle Agda proof goals.
 Given the audience, at this point we would like to make a few clarifications about \vampire:
 \begin{description}
-	\item[Fully automatic.] \vampire is a completely automated push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.
+	\item[Fully automatic.] \vampire is a completely automatic push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.
 \item[No magic.] The validity of a statement in first-order logic is undecidable in theory and hard in practice. \vampire is very good at proving theorems and can even disprove some non-theorems, but still may not terminate.
 \item[Classical first-order logic.] \vampire is a classical system. The law of the excluded middle and other dicta of classical logic --- such as the non-emptiness of domains --- are baked very deeply into the system and cannot be disabled. Similarly, \vampire draws a hard line between \emph{terms}, which are spoken about, and \emph{formulas}, which do the speaking.
-\item[Soundness] \vampire has no proof terms, kernel, or similar safety mechanism, and its proofs are simply a series of steps in its internal calculus that should be treated as \emph{untrusted}.
+\item[Soundness.] \vampire has no proof terms, kernel, or similar safety mechanism, and its proofs are simply a series of steps in its internal calculus that should be treated as \emph{untrusted}.
 \end{description}
 
 \vampire, like other saturation-based ATPs, works by refutation.
 Given an input containing axioms and a conjecture, the conjecture is negated and added to the axioms to form an input set of formulae.
-These formulae are then preprocessed into \emph{clause normal form} (CNF), a set of \emph{clauses} where each clause is a universally-quantified disjunction of literals.
+These formulae are then preprocessed into \emph{clause normal form} (CNF), a set of clauses.
+% These are written without the quantifier, so that $\lnot P(x, c) \vee Q(x, y)$ means $\forall x\forall y.~\lnot P(x, c) \vee Q(x, y)$.
+% Associativity and commutativity of $\vee$ is considered implicit.
 \emph{Search} now begins: \vampire applies the inference rules of its calculus to derive more and more consequences of the clauses, working fairly so that a proof --- if it exists --- will eventually be found.
 When \vampire derives the empty clause (falsum), it has proved that the original conjecture is a theorem of the input axioms.
-
 \vampire implements the \emph{superposition} calculus~\cite{handbook}, a complete calculus for classical first-order logic with special treatment for the equality predicate.
 For the sake of efficiency the calculus has many restrictions on rules, but for our purposes this can be ignored.
 The relevant inference rules are as follows:
@@ -121,6 +133,13 @@ A unifier of $s$ and $t$ is a mapping from variables to terms such that $\sigma(
 To build intuition for these rules, it is helpful to imagine that the unified terms and literals are already identical in the premises.
 \textsc{Resolution} can then be seen as case analysis on the Boolean $L$, \textsc{Factoring} as an application of the identity $(p \vee p) \equiv p$, \textsc{Superposition} as conditional rewriting, and \textsc{Equality Resolution} as removing an obviously-false literal $t \neq t$ from a clause.
 The full version of each rule can be seen as first (partially) instantiating universal quantifiers according to $\sigma$, then applying the rule without unification.
+
+\begin{example}[resolution]
+	The following concrete inference is an instance of the resolution rule. The computed most general unifier $\sigma = \mgu(P(x, f(y)), P(c, z)) = \{x \mapsto c,~z \mapsto f(y)\}$.
+\begin{mathpar}
+\inferrule{P(x, f(y)) \vee Q(y) \\ \lnot P(c, z) \vee \lnot R(z)}{Q(y) \vee \lnot R(f(y))}\quad\textsc{Resolution}
+\end{mathpar}
+\end{example}
 
 \subsection{Proof Transformation}
 \todo[inline]{The A-transformation, et al}
@@ -142,8 +161,10 @@ This corresponds to the Horn fragment of FOL.
 }
 \\
 
-If we restrict ourselves to Agda terms of this shape, it is often possible to translate these terms into logical formulas in the Horn fragment (Section~\ref{sec:agda-to-vampire}).
-But what to do with the proof that we get back from \vampire, if all goes well?
+\noindent
+The mechanics of translating an Agda goal into Horn logic are slightly more involved (\cref{sec:agda-to-vampire}), but suppose for now that we have a set of definite clauses $\Gamma$ and a ground ``goal'' atom $G$, and we wish to show $\Gamma \vdash G$.
+Assuming that this is provable, and that \vampire manages to prove it, we obtain a classical proof by refutation showing $\Gamma, \lnot G \vdash \bot$.
+But what to do with this classical proof?
 This leads us to another observation.
 \\
 \\
@@ -152,19 +173,41 @@ This leads us to another observation.
 \begin{minipage}{\textwidth}
 \textbf{Observation 2.}
 \vampire's inference rules conclude Horn clauses if the premises are also Horn.
-Furthermore, inferences are often constructively valid if restricted to Horn clauses.
+Furthermore, inferences are constructively valid when restricted to Horn clauses.
 \end{minipage}
 }
 \\
 
-Then, if we are only a little fortunate, an Agda hole can be translated into Horn premises and a Horn conjecture that \vampire can attempt, and a resulting Horn proof can be translated back into constructive Agda terms (Section~\ref{sec:vampire-to-agda}), automatically filling the hole.
+\noindent
+We now have a \emph{constructive} proof of $\Gamma, (G \to \bot) \vdash \bot$, but it appears that we are still stuck as we would like simply $\Gamma \vdash G$.
+Looking at \vampire's proofs again, we make our last observation.
+\\
+\\
+\noindent
+\fbox{
+\begin{minipage}{\textwidth}
+\textbf{Observation 3.}
+Where an inference has a Horn premise of the form $P_1, \ldots, P_n \to \bot$, \vampire's inference rules conclude another Horn clause $Q_1, \ldots, Q_m \to \bot$. What's more, the inference is agnostic to $\bot$ and could instead deduce $Q_1, \ldots, Q_m \to A$ from $P_1, \ldots, P_n \to A$ for any ground atom $A$.
+\end{minipage}
+}
+\\
+
+\noindent
+This allows us to transform the proof mechanically, replacing any Horn clause of the form $C \to \bot$ with $C \to G$.
+The result is a proof showing $\Gamma, (G \to G) \vdash G$, but of course $G \to G$ is trivial and we obtain $\Gamma \vdash G$ immediately.
+Overall, this means that an Agda hole can be translated into premises and a conjecture that \vampire can attempt, and the resulting proof can be translated back into constructive Agda terms (\cref{sec:vampire-to-agda}), automatically filling the hole.
 We will now be precise about the details of this round-trip.
 
 \subsection{Translating Agda Terms to Horn Clauses}
+\label{sec:agda-to-vampire}
 \todo[inline]{How exactly is this done? No practical machinery etc yet, just theory.}
+
+\subsection{Translating Vampire Proofs to Agda Terms}
+At this stage we can suppose we have a set of definite clauses $\Gamma$.
+\label{sec:vampire-to-agda}
+
 \subsection{Massaging the Proof}
 \todo[inline]{The A-transformation}
-\subsection{Translating Vampire Proofs to Agda Terms}
 
 \section{Implementation}
 \todo[inline]{Prolog script, some discussion of (merits) thereof}
