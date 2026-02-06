@@ -17,6 +17,54 @@
 %\pdfoutput=1 %uncomment to ensure pdflatex processing (mandatatory e.g. to submit to arXiv)
 %\hideLIPIcs  %uncomment to remove references to LIPIcs series (logo, DOI, ...), e.g. when preparing a pre-final version to be uploaded to arXiv or another public repository
 
+% \nolinenumbers
+
+\usepackage[utf8]{inputenc}
+
+% Add definitions for abbreviations like e.g.; i.e; etc. with
+% correct spacing depending on the parameters.  In this case
+% `all' exposes all the definitions of the package, and `british'
+% makes sure that there is no comma after e.g. or i.e.
+\usepackage[all,british]{foreign}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+
+\usepackage{todonotes}
+\usepackage{cancel}
+\usepackage{stackengine} % for \RaU
+
+% Agda-related definitions
+\usepackage{varwidth}
+\newcommand\codeblock[1]{%
+  %{\fbox{\begin{varwidth}{0.9\textwidth}#1\end{varwidth}}}
+  {\begin{varwidth}{0.9\textwidth}#1\end{varwidth}}
+} 
+\usepackage{agda}
+
+\usepackage{newunicodechar}
+
+
+\newcommand{\AD}[1]{\AgdaDatatype{#1}}
+\newcommand{\AC}[1]{\AgdaInductiveConstructor{#1}}
+\newcommand{\AF}[1]{\AgdaFunction{#1}}
+\newcommand{\AB}[1]{\AgdaBound{#1}}
+\newcommand{\AK}[1]{\AgdaKeyword{#1}}
+\newcommand{\AR}[1]{\AgdaField{#1}}
+\newcommand{\AM}[1]{\AgdaModule{#1}}
+\newcommand{\AN}[1]{\AgdaNumber{#1}}
+\newcommand{\AS}[1]{\AgdaString{#1}}
+
+\newunicodechar{ℕ}{\ensuremath{\mathbb{N}}}
+\newunicodechar{∀}{\ensuremath{\forall}}
+\newunicodechar{∃}{\ensuremath{\exists}}
+\newunicodechar{≡}{\ensuremath{\equiv}}
+\newunicodechar{≈}{\ensuremath{\approx}}
+\newunicodechar{≟}{\ensuremath{\stackrel{?}{=}}}
+\newunicodechar{′}{{'}}
+\newunicodechar{∷}{\ensuremath{\dblcolon}}
+
 \bibliographystyle{plainurl}% the mandatory bibstyle
 
 \title{When Agda met Vampire}
@@ -98,8 +146,9 @@ We will also assume that literals in a (Horn) clause may be re-ordered in order 
 
 \todo[inline]{``ground'', substitutions, $t[s]$ notation}
 
-\subsection{The Agda Proof Assistant}
-\todo[inline]{Agda and its logic, existing automation}
+
+\input{latex/agda-intro}
+
 \subsection{The \vampire Automated Theorem Prover}
 \todo[inline]{\vampire and its logic, the superposition calculus, extensions, use in ``hammer'' systems}
 \vampire~\cite{vampire,vampire-diary} is a successful automated theorem prover for classical first-order logic with equality.
