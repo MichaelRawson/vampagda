@@ -30,6 +30,7 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{mathtools}
+\usepackage{fancyvrb}
 
 \usepackage{todonotes}
 \usepackage{cancel}
@@ -256,9 +257,10 @@ The result is a proof showing $\Gamma, (G \to G) \vdash G$, but $G \to G$ is tri
 Overall, this means that an Agda hole $G$ in context $\Gamma$ can be translated into an input that \vampire can attempt (\cref{sec:agda-to-vampire}), and the resulting proof can be transformed (\cref{sec:proof-transform}) into a constructive proof of $\Gamma \vdash G$ as Agda terms (\cref{sec:vampire-to-agda}), automatically filling the hole.
 We will now be precise about the details of this round-trip.
 
-\subsection{Translating Agda Terms to Horn Clauses}
-\label{sec:agda-to-vampire}
-\todo[inline]{How exactly is this done? No practical machinery etc yet, just theory.}
+
+\input{latex/example}
+
+
 
 \subsection{Transforming the Proof}
 \label{sec:proof-transform}
@@ -317,7 +319,7 @@ We now need to translate any inference of the above Horn superposition calculus 
 This is neither difficult nor novel: a very similar translation is given in a slightly different context by Burel~\cite{burel}.
 
 \subsection{Example}
-\todo[inline]{Small example: Socrates is mortal?}
+\todo[inline]{Small example: Socrates is mortal?} 
 
 \section{Implementation}
 \label{sec:implementation}
