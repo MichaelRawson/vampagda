@@ -30,6 +30,7 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{mathtools}
+\usepackage{bbold} % For extended blackboard bold symbols
 \usepackage{fancyvrb}
 
 \usepackage{todonotes}
@@ -65,6 +66,45 @@
 \newunicodechar{≟}{\ensuremath{\stackrel{?}{=}}}
 \newunicodechar{′}{{'}}
 \newunicodechar{∷}{\ensuremath{\dblcolon}}
+
+\newunicodechar{₀}{\ensuremath{_0}}
+\newunicodechar{₁}{\ensuremath{_1}}
+\newunicodechar{₂}{\ensuremath{_2}}
+\newunicodechar{₃}{\ensuremath{_3}}
+\newunicodechar{₄}{\ensuremath{_4}}
+\newunicodechar{₅}{\ensuremath{_5}}
+\newunicodechar{₆}{\ensuremath{_6}}
+\newunicodechar{₇}{\ensuremath{_7}}
+\newunicodechar{₈}{\ensuremath{_8}}
+\newunicodechar{₉}{\ensuremath{_9}}
+\newunicodechar{ι}{\ensuremath{\iota}}
+\newunicodechar{ₗ}{\ensuremath{_l}}
+\newunicodechar{ₐ}{\ensuremath{_a}}
+\newunicodechar{ₖ}{\ensuremath{_k}}
+\newunicodechar{ᵢ}{\ensuremath{_i}}
+\newunicodechar{ⱼ}{\ensuremath{_j}}
+\newunicodechar{ᵥ}{\ensuremath{_v}}
+\newunicodechar{ₕ}{\ensuremath{_h}}
+\newunicodechar{ₚ}{\ensuremath{_p}}
+\newunicodechar{ₛ}{\ensuremath{_s}}
+\newunicodechar{ₒ}{\ensuremath{_o}}
+\newunicodechar{ₙ}{\ensuremath{_n}}
+\newunicodechar{ᵣ}{\ensuremath{_r}}
+
+\newunicodechar{ᶜ}{\ensuremath{^c}}
+\newunicodechar{ʳ}{\ensuremath{^r}}
+\newunicodechar{ˡ}{\ensuremath{^l}}
+\newunicodechar{ᵛ}{\ensuremath{^v}}
+\newunicodechar{ᵉ}{\ensuremath{^e}}
+\newunicodechar{ℕ}{\ensuremath{\mathbb{N}}}
+\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}
+\newunicodechar{ℂ}{\ensuremath{\mathbb{C}}}
+\newunicodechar{𝟘}{\ensuremath{\mathbb{0}}}
+\newunicodechar{𝟙}{\ensuremath{\mathbb{1}}}
+
+\newunicodechar{π}{\ensuremath{\pi}}
+\newunicodechar{ω}{\ensuremath{\omega}}
+
 
 \bibliographystyle{plainurl}% the mandatory bibstyle
 
@@ -325,9 +365,7 @@ This is neither difficult nor novel: a very similar translation is given in a sl
 \label{sec:implementation}
 \todo[inline]{Prolog script, some discussion of (merits) thereof}
 
-\section{Running Example}
-\todo[inline]{Introduce the running example}
-\todo[inline]{Identify conjecture, translate conjecture, get Vampire proof, translation, beautification}
+\input{latex/running-example}
 
 \section{Discussion}
 \todo[inline]{What is desired from automatically-generated Agda proofs? Explicit proof steps versus Agda niceties.}
