@@ -159,11 +159,37 @@
 \maketitle
 
 \begin{abstract}
-There is a mismatch between the constructive dependently-typed logic used by many proof assistants and the classical first-order logic used by many automated theorem provers (ATPs).
-This is unfortunate, as we would like to use ATPs for proof goals encountered when using a proof assistant.
-However, by restricting the interchange language to the (equational) Horn fragment, ATP proofs can be translated in a straightforward way to constructive proofs.
-We demonstrate the technique with a prototype system for Agda which feeds proof obligations to the ATP system \vampire, then translates the resulting classical proof back into a constructive proof term.
-The engineering required is not onerous, and we expect this approach to transfer to other ATP systems and proof assistants.
+  Dependently‑typed proof assistants furnish expressive foundations for
+  mechanised mathematics and verified software. Yet, they typically provide
+  only modest automation for proof obligations that are straightforward for
+  humans, thereby necessitating manual effort. To narrow this disparity, we
+  investigate the integration of proof assistants with automated theorem
+  provers while preserving the correctness guarantees of the former.
+  %
+  A central difficulty arises because most ATPs operate in classical
+  first‑order logic, whereas proof assistants are grounded in constructive
+  dependent type theory. We isolate an expressive fragment of the
+  language---essentially the equational Horn fragment---that admits sound
+  translations in both directions.
+  %
+  We instantiate the approach with a prototype system for Agda, which forwards
+  proof obligations to the ATP Vampire, then reconverts the resulting classical
+  proof into a constructive proof term that Agda can type‑check. The
+  feasibility of the method is demonstrated by automatically deriving a proof
+  concerning the properties of a complex field equipped with roots of unity.
+  The required engineering effort is modest, and we anticipate that the
+  methodology will extend readily to other ATPs and proof assistants.
+
+% many proof assistants and the classical first-order logic used by many
+% automated theorem provers (ATPs). This is unfortunate, as we would like to
+% use ATPs for proof goals encountered when using a proof assistant. However,
+% by restricting the interchange language to the (equational) Horn fragment,
+% ATP proofs can be translated in a straightforward way to constructive proofs.
+% We demonstrate the technique with a prototype system for Agda which feeds
+% proof obligations to the ATP system \vampire, then translates the resulting
+% classical proof back into a constructive proof term. The engineering required
+% is not onerous, and we expect this approach to transfer to other ATP systems
+% and proof assistants.
 \end{abstract}
 
 \input{intro}
