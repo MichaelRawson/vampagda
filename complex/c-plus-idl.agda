@@ -16,9 +16,9 @@ open AlgebraDefinitions {A = ℂ} _≡_
 
 +ᶜ-idl : LeftIdentity 𝟘ᶜ _+ᶜ_
 
-
-vamp-goal : String
-vamp-goal = print-prog (props ++ [ kgoal +ᶜ-idl ])
+private
+  vamp-goal : String
+  vamp-goal = print-prog (props ++ [ kgoal +ᶜ-idl ])
 
 +ᶜ-idl x = vampagda-f76 where
   open import Agda.Builtin.Nat

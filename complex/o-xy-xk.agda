@@ -29,8 +29,9 @@ private
                           --++ [ kthm +ᶜ-comm ]
                           ++  [ kgoal ωᶜ-xy-xk ])
 
-ωᶜ-xy-xk x y k = vampagda-f12833 where
+ωᶜ-xy-xk x y k = vampagda-f12451 where
   open import Agda.Builtin.Nat
+
   vampagda-f1 : ∀ (x0 : Agda.Builtin.Nat.Nat) → (Agda.Builtin.Nat._+_ Agda.Builtin.Nat.Nat.zero x0) ≡ x0
   vampagda-f1 x0 = (_+_-clause-1 x0)
   vampagda-f2 : ∀ (x0 : Agda.Builtin.Nat.Nat) (x1 : Agda.Builtin.Nat.Nat) → (Agda.Builtin.Nat._+_ (Agda.Builtin.Nat.Nat.suc x0) x1) ≡ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat._+_ x0 x1))
@@ -236,38 +237,38 @@ private
   vampagda-f4341 = (trans (cong (λ ❌ → (Agda.Builtin.Nat.Nat.suc ❌)) (sym (vampagda-f1369 sF17))) (sym vampagda-f4330))
   vampagda-f4344 : (Agda.Builtin.Nat.Nat.suc sF18) ≡ (Agda.Builtin.Nat._*_ (Agda.Builtin.Nat.Nat.suc x) (Agda.Builtin.Nat.Nat.suc y))
   vampagda-f4344 = (trans (cong (λ ❌ → (Agda.Builtin.Nat.Nat.suc ❌)) (sym vampagda-f93)) vampagda-f4341)
-  vampagda-f12510 : (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc x)) ≡ (complex.defs._*_ sF6 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18)))
-  vampagda-f12510 = (trans (vampagda-f2648 (Agda.Builtin.Nat.Nat.suc x)) (cong (λ ❌ → (complex.defs._*_ sF6 (complex.defs.fromℕ ❌))) (sym vampagda-f4344)))
-  vampagda-f12523 : (complex.defs._*_ sF5 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc x))) ≡ (complex.defs._*_ sF7 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18)))
-  vampagda-f12523 = (trans (cong (λ ❌ → (complex.defs._*_ sF5 ❌)) vampagda-f12510) (vampagda-f2445 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18))))
-  vampagda-f12527 : sF15 ≡ (complex.defs._*_ sF7 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18)))
-  vampagda-f12527 = (trans vampagda-f2503 vampagda-f12523)
-  vampagda-f12539 : sF7 ≡ (complex.defs._*_ sF19 sF15)
-  vampagda-f12539 = (trans (sym (vampagda-f2538 sF7)) (cong (λ ❌ → (complex.defs._*_ sF19 ❌)) (sym vampagda-f12527)))
-  vampagda-f12545 : sF7 ≡ (complex.defs._*_ sF15 sF19)
-  vampagda-f12545 = (trans vampagda-f12539 (vampagda-f51 sF15 sF19))
-  vampagda-f12548 : sF7 ≡ sF20
-  vampagda-f12548 = (trans vampagda-f12545 vampagda-f95)
-  vampagda-f12777 : (complex.defs.-_ sF7) ≡ sF21
-  vampagda-f12777 = (trans (cong (λ ❌ → (complex.defs.-_ ❌)) vampagda-f12548) vampagda-f96)
-  vampagda-f12778 : sF22 ≡ (complex.defs.cos sF7)
-  vampagda-f12778 = (trans vampagda-f109 (cong (λ ❌ → (complex.defs.cos ❌)) (sym vampagda-f12548)))
-  vampagda-f12792 : sF9 ≡ sF22
-  vampagda-f12792 = (trans vampagda-f110 (sym vampagda-f12778))
-  vampagda-f12793 : sF8 ≡ sF21
-  vampagda-f12793 = (trans (sym vampagda-f83) vampagda-f12777)
-  vampagda-f12797 : (complex.defs.sin sF8) ≡ sF23
-  vampagda-f12797 = (trans (cong (λ ❌ → (complex.defs.sin ❌)) vampagda-f12793) vampagda-f98)
-  vampagda-f12812 : sF10 ≡ sF23
-  vampagda-f12812 = (trans (sym vampagda-f85) vampagda-f12797)
-  vampagda-f12820 : sF24 ≡ (complex.defs.ℂ._+_i sF22 sF10)
-  vampagda-f12820 = (trans (sym vampagda-f99) (cong (λ ❌ → (complex.defs.ℂ._+_i sF22 ❌)) (sym vampagda-f12812)))
-  vampagda-f12831 : (complex.defs.ℂ._+_i sF9 sF10) ≡ sF24
-  vampagda-f12831 = (trans (cong (λ ❌ → (complex.defs.ℂ._+_i ❌ sF10)) vampagda-f12792) (sym vampagda-f12820))
-  vampagda-f12832 : sF11 ≡ sF24
-  vampagda-f12832 = (trans (sym vampagda-f86) vampagda-f12831)
-  vampagda-f12833 : (complex.defs.ℂ._+_i (complex.defs.cos (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ (Agda.Builtin.Nat._+_ k (Agda.Builtin.Nat._*_ x k)))) (complex.defs.inv (Agda.Builtin.Nat._+_ (Agda.Builtin.Nat._+_ x y) (Agda.Builtin.Nat._*_ x y)))))) (complex.defs.sin (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ (Agda.Builtin.Nat._+_ k (Agda.Builtin.Nat._*_ x k)))) (complex.defs.inv (Agda.Builtin.Nat._+_ (Agda.Builtin.Nat._+_ x y) (Agda.Builtin.Nat._*_ x y))))))) ≡ (complex.defs.ℂ._+_i (complex.defs.cos (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ k)) (complex.defs.inv y)))) (complex.defs.sin (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ k)) (complex.defs.inv y)))))
-  vampagda-f12833 = (vampagda-f100 vampagda-f12832)
+  vampagda-f12128 : (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc x)) ≡ (complex.defs._*_ sF6 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18)))
+  vampagda-f12128 = (trans (vampagda-f2648 (Agda.Builtin.Nat.Nat.suc x)) (cong (λ ❌ → (complex.defs._*_ sF6 (complex.defs.fromℕ ❌))) (sym vampagda-f4344)))
+  vampagda-f12141 : (complex.defs._*_ sF5 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc x))) ≡ (complex.defs._*_ sF7 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18)))
+  vampagda-f12141 = (trans (cong (λ ❌ → (complex.defs._*_ sF5 ❌)) vampagda-f12128) (vampagda-f2445 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18))))
+  vampagda-f12145 : sF15 ≡ (complex.defs._*_ sF7 (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc sF18)))
+  vampagda-f12145 = (trans vampagda-f2503 vampagda-f12141)
+  vampagda-f12157 : sF7 ≡ (complex.defs._*_ sF19 sF15)
+  vampagda-f12157 = (trans (sym (vampagda-f2538 sF7)) (cong (λ ❌ → (complex.defs._*_ sF19 ❌)) (sym vampagda-f12145)))
+  vampagda-f12163 : sF7 ≡ (complex.defs._*_ sF15 sF19)
+  vampagda-f12163 = (trans vampagda-f12157 (vampagda-f51 sF15 sF19))
+  vampagda-f12166 : sF7 ≡ sF20
+  vampagda-f12166 = (trans vampagda-f12163 vampagda-f95)
+  vampagda-f12395 : (complex.defs.-_ sF7) ≡ sF21
+  vampagda-f12395 = (trans (cong (λ ❌ → (complex.defs.-_ ❌)) vampagda-f12166) vampagda-f96)
+  vampagda-f12396 : sF22 ≡ (complex.defs.cos sF7)
+  vampagda-f12396 = (trans vampagda-f109 (cong (λ ❌ → (complex.defs.cos ❌)) (sym vampagda-f12166)))
+  vampagda-f12410 : sF9 ≡ sF22
+  vampagda-f12410 = (trans vampagda-f110 (sym vampagda-f12396))
+  vampagda-f12411 : sF8 ≡ sF21
+  vampagda-f12411 = (trans (sym vampagda-f83) vampagda-f12395)
+  vampagda-f12415 : (complex.defs.sin sF8) ≡ sF23
+  vampagda-f12415 = (trans (cong (λ ❌ → (complex.defs.sin ❌)) vampagda-f12411) vampagda-f98)
+  vampagda-f12430 : sF10 ≡ sF23
+  vampagda-f12430 = (trans (sym vampagda-f85) vampagda-f12415)
+  vampagda-f12438 : sF24 ≡ (complex.defs.ℂ._+_i sF22 sF10)
+  vampagda-f12438 = (trans (sym vampagda-f99) (cong (λ ❌ → (complex.defs.ℂ._+_i sF22 ❌)) (sym vampagda-f12430)))
+  vampagda-f12449 : (complex.defs.ℂ._+_i sF9 sF10) ≡ sF24
+  vampagda-f12449 = (trans (cong (λ ❌ → (complex.defs.ℂ._+_i ❌ sF10)) vampagda-f12410) (sym vampagda-f12438))
+  vampagda-f12450 : sF11 ≡ sF24
+  vampagda-f12450 = (trans (sym vampagda-f86) vampagda-f12449)
+  vampagda-f12451 : (complex.defs.ℂ._+_i (complex.defs.cos (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ (Agda.Builtin.Nat._+_ k (Agda.Builtin.Nat._*_ x k)))) (complex.defs.inv (Agda.Builtin.Nat._+_ (Agda.Builtin.Nat._+_ x y) (Agda.Builtin.Nat._*_ x y)))))) (complex.defs.sin (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ (Agda.Builtin.Nat._+_ k (Agda.Builtin.Nat._*_ x k)))) (complex.defs.inv (Agda.Builtin.Nat._+_ (Agda.Builtin.Nat._+_ x y) (Agda.Builtin.Nat._*_ x y))))))) ≡ (complex.defs.ℂ._+_i (complex.defs.cos (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ k)) (complex.defs.inv y)))) (complex.defs.sin (complex.defs.-_ (complex.defs._*_ (complex.defs._*_ (complex.defs._*_ (complex.defs.fromℕ (Agda.Builtin.Nat.Nat.suc (Agda.Builtin.Nat.Nat.suc Agda.Builtin.Nat.Nat.zero))) complex.defs.π) (complex.defs.fromℕ k)) (complex.defs.inv y)))))
+  vampagda-f12451 = (vampagda-f100 vampagda-f12450)
   
 
 

@@ -44,6 +44,6 @@ open AlgebraDefinitions {A = ℂ} _≡_
 --ωᶜ-xy-xk = M.ωᶜ-xy-xk where import complex.o-xy-xk as M
 
 -- Several holes are left due to term_algebras_positive_injectivity_
---ωᶜ-x-y+z : ∀ x y z → -ωᶜ x (y ℕ.+ z) ≡ -ωᶜ x y *ᶜ -ωᶜ x z
---ωᶜ-x-y+z = M.ωᶜ-x-y+z where import complex.o-x-ypz as M
+ωᶜ-x-y+z : ∀ x y z → -ωᶜ x (y ℕ.+ z) ≡ -ωᶜ x y *ᶜ -ωᶜ x z
+ωᶜ-x-y+z = M.ωᶜ-x-y+z where import complex.o-x-ypz as M
 
