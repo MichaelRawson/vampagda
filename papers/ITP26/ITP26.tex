@@ -159,24 +159,21 @@
 \maketitle
 
 \begin{abstract}
-  Dependently‑typed proof assistants furnish expressive foundations for
-  mechanised mathematics and verified software. Yet, they typically provide
-  only modest automation for proof obligations that are straightforward for
-  humans, thereby necessitating manual effort. To narrow this disparity, we
-  investigate the integration of proof assistants with automated theorem
-  provers while preserving the correctness guarantees of the former.
+  Dependently-typed proof assistants furnish expressive foundations for
+  mechanised mathematics and verified software.
+  However, automation for these systems has been either modest in scope or very complex in implementation.
+  We aim to improve the situation by integrating proof assistants with automated theorem
+  provers (ATPs) in a simple way, while preserving the correctness guarantees of the former.
   %
-  A central difficulty arises because most ATPs operate in classical
+  A central difficulty arises from the fact that most ATPs operate in classical
   first‑order logic, whereas proof assistants are grounded in constructive
-  dependent type theory. We isolate an expressive fragment of the
-  language---essentially the equational Horn fragment---that admits sound
-  translations in both directions.
+  dependent type theory. We identify an expressive fragment of both
+  languages---essentially equational Horn---that admits sound, straightforward translations in both directions.
   %
-  We instantiate the approach with a prototype system for Agda, which forwards
-  proof obligations to the ATP Vampire, then reconverts the resulting classical
+  The approach produces a prototype system for Agda forwarding
+  proof obligations to the ATP \vampire, then transforming the resulting classical
   proof into a constructive proof term that Agda can type‑check. The
-  feasibility of the method is demonstrated by automatically deriving a proof
-  concerning the properties of a complex field equipped with roots of unity,
+  prototype automatically derives proofs concerning the properties of a complex field equipped with roots of unity,
   which took professional Agda developers two full days to complete.
   The required engineering effort is modest, and we anticipate that the
   methodology will extend readily to other ATPs and proof assistants.
