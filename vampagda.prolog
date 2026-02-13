@@ -190,7 +190,8 @@ unit_resulting_resolution(Ls, _, P, Proof) :-
 unit_resulting_resolution(Ls, Premises, P, Proof) :-
   symmetric(P, Goal, Term, Proof),
   select(Use, Premises, Remaining),
-  step(Use, !Xs: Qs ==> Goal, _),
+  step(Use, !Xs: Qs ==> Goal2, _),
+  unify_with_occurs_check(Goal, Goal2),
   maplist(unit_resulting_resolution(Ls, Remaining), Qs, SubProofs),
   use_premise(Use, Xs, SubProofs, Term).
 
@@ -261,6 +262,7 @@ ta_injectivity(Qs ==> P, Name, Proof) :-
 % inputs can be used directly
 prove(!Xs: Qs ==> _, input(Name), Proof) => use_premise(Name, Xs, Qs, Proof).
 % definitions follow from reflexivity
+% (since they are defined by Agda's definition mechanism)
 prove(_, definition_introduction(_), Proof) => Proof = refl.
 % the negated conjecture ends up as P => P, which is the identity function
 prove(![]: ['$LIT'(0)-P] ==> P, negated_conjecture(_), Proof) => Proof = '$LIT'(0).
@@ -269,6 +271,8 @@ prove(!_: F, flattening([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, cnf_transformation([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, duplicate_literal_removal([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, reorient_equations([Name]), Proof) => variant(F, Name, Proof).
+prove(!_: F, factoring([Name]), Proof) => variant(F, Name, Proof).
+prove(!_: F, condensation([Name]), Proof) => variant(F, Name, Proof).
 % resolution-like things
 prove(!_: F, resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, forward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
@@ -375,6 +379,7 @@ load(end_of_file) :- !.
 load(tff(_, type, F : T)) :- !, assert(type(F, T)), load_all.
 load(tff(Name, Role, Formula, Record)) :- load(Name, Role, Formula, Record), load_all.
 load(fof(Name, Role, Formula, Record)) :- load(Name, Role, Formula, Record), load_all.
+load(cnf(Name, Role, Formula, Record)) :- load(Name, Role, Formula, Record), load_all.
 
 % load everything available from stdin
 load_all :-
@@ -454,6 +459,7 @@ add_goal(P, Goal) :- var(P), P = Goal.
 
 % convert an input(...) record into a step(...) record
 process_input(Name, Formula, Inference, Goal) :-
+  print([Name, Formula, Inference, Goal]), nl,
   % convert arbitrary clause-shaped things into a Horn clause
   ensure_universal(Formula, !Xs: F),
   horn(F, Qs ==> P),
