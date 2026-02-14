@@ -161,12 +161,12 @@
 \begin{abstract}
   Dependently-typed proof assistants furnish expressive foundations for
   mechanised mathematics and verified software.
-  However, automation for these systems has been either modest in scope or very complex in implementation.
+  However, automation for these systems has been either modest in scope or complex in implementation.
   We aim to improve the situation by integrating proof assistants with automated theorem
   provers (ATPs) in a simple way, while preserving the correctness guarantees of the former.
   %
   A central difficulty arises from the fact that most ATPs operate in classical
-  first‑order logic, whereas proof assistants are grounded in constructive
+  first‑order logic, whereas these proof assistants are grounded in constructive
   dependent type theory. We identify an expressive fragment of both
   languages---essentially equational Horn---that admits sound, straightforward translations in both directions.
   %
@@ -220,15 +220,15 @@ We will also assume that literals in a (Horn) clause may be re-ordered in order 
 \todo[inline]{\vampire and its logic, the superposition calculus, extensions, use in ``hammer'' systems}
 \vampire~\cite{vampire,vampire-diary} is a successful automated theorem prover for classical first-order logic with equality.
 It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic or inductively-defined data) and for higher-order logic, but we use only the first-order core here.
-We chose \vampire for this work because one author was familiar with its behaviour, but we expect that this work could be succesfully transplanted on to another ATP system that uses a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
+We chose \vampire because one author was familiar with its behaviour, but we expect that this work could be succesfully transplanted on to another ATP system that uses a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
 Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
 \vampire also has potential for further extensions (\cref{sec:limitations-extensions}), further improving both its ability to prove theorems and handle Agda proof goals.
 Given the audience, at this point we would like to make a few clarifications about \vampire:
 \begin{description}
 	\item[Fully automatic.] \vampire is a completely automatic push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.
-\item[No magic.] The validity of a statement in first-order logic is undecidable in theory and hard in practice. \vampire is very good at proving theorems and can even disprove some non-theorems, but still may not terminate.
+\item[No magic.] The validity of a statement in first-order logic is undecidable in theory and hard in practice. \vampire is very good at proving theorems and can even disprove some non-theorems, but still may not terminate in reasonable time.
 \item[Classical first-order logic.] \vampire is a classical system. The law of the excluded middle and other dicta of classical logic --- such as the non-emptiness of domains --- are baked very deeply into the system and cannot be disabled. Similarly, \vampire draws a hard line between \emph{terms}, which are spoken about, and \emph{formulas}, which do the speaking.
-\item[Soundness.] \vampire has no proof terms, kernel, or similar safety mechanism, and its proofs are simply a series of steps in its internal calculus that should be treated as \emph{untrusted}.
+\item[Trust.] \vampire has no proof terms, kernel, or similar safety mechanism, and its proofs are simply a series of steps in its internal calculus that should be treated as \emph{untrusted}.
 \end{description}
 
 \vampire, like other saturation-based ATPs, works by refutation.
