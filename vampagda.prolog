@@ -459,7 +459,7 @@ add_goal(P, Goal) :- var(P), P = Goal.
 
 % convert an input(...) record into a step(...) record
 process_input(Name, Formula, Inference, Goal) :-
-  print([Name, Formula, Inference, Goal]), nl,
+  % print([Name, Formula, Inference, Goal]), nl,
   % convert arbitrary clause-shaped things into a Horn clause
   ensure_universal(Formula, !Xs: F),
   horn(F, Qs ==> P),
