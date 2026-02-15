@@ -264,6 +264,8 @@ prove(!Xs: Qs ==> _, input(Name), Proof) => use_premise(Name, Xs, Qs, Proof).
 % definitions follow from reflexivity
 % (since they are defined by Agda's definition mechanism)
 prove(_, definition_introduction(_), Proof) => Proof = refl.
+% definition *folding* is simply the original premise, since Agda will compute through defs
+prove(!Xs: Qs ==> _, definition_folding([Parent|_]), Proof) => use_premise(Parent, Xs, Qs, Proof).
 % the negated conjecture ends up as P => P, which is the identity function
 prove(![]: ['$LIT'(0)-P] ==> P, negated_conjecture(_), Proof) => Proof = '$LIT'(0).
 % various things that should be trivial
