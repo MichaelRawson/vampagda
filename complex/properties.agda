@@ -39,11 +39,9 @@ open AlgebraDefinitions {A = ℂ} _≡_
 ωᶜ-x-yx : ∀ x y → -ωᶜ x ((1 ℕ.+ x) ℕ.* y) ≡ 𝟙ᶜ
 ωᶜ-x-yx = M.ωᶜ-x-yx where import complex.o-x-yx as M
 
--- One hole is left due to definition_fodling
---ωᶜ-xy-xk : ∀ x y k → -ωᶜ (x ℕ.+ y ℕ.+ (x ℕ.* y)) ((1 ℕ.+ x) ℕ.* k) ≡ -ωᶜ y k
---ωᶜ-xy-xk = M.ωᶜ-xy-xk where import complex.o-xy-xk as M
+ωᶜ-xy-xk : ∀ x y k → -ωᶜ (x ℕ.+ y ℕ.+ (x ℕ.* y)) ((1 ℕ.+ x) ℕ.* k) ≡ -ωᶜ y k
+ωᶜ-xy-xk = M.ωᶜ-xy-xk where import complex.o-xy-xk as M
 
--- Several holes are left due to term_algebras_positive_injectivity_
 ωᶜ-x-y+z : ∀ x y z → -ωᶜ x (y ℕ.+ z) ≡ -ωᶜ x y *ᶜ -ωᶜ x z
 ωᶜ-x-y+z = M.ωᶜ-x-y+z where import complex.o-x-ypz as M
 

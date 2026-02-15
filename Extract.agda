@@ -171,6 +171,9 @@ imply : List Exp → Exp → Exp
 imply [] e = e
 imply (x ∷ xs) e = imply xs (call "=>" (x ∷ e ∷ []))
 
+--here we could convert between p=>q and ~p|q
+--imply (x ∷ xs) e = imply xs (call "or" ((call "not" (x ∷ [])) ∷ e ∷ []))
+
 extract-goal : (n : String) (ty : Type) → TC Smt
 extract-goal n ty = do
   -- Reversed context!
