@@ -289,6 +289,8 @@ prove(!_: F, equality_resolution([Name]), Proof) => equality_resolution(F, Name,
 prove(!_: F, trivial_inequality_removal([Name]), Proof) => equality_resolution(F, Name, Proof).
 % term algebra things
 prove(!_: F, term_algebras_injectivity_([Name]), Proof) => ta_injectivity(F, Name, Proof).
+% used for Agda function definitions, always just by reflexivity
+prove(_, agda_equation, Proof) => Proof = refl.
 % give up
 prove(_, Record, Proof) => Proof = '$FAILED'(Record).
 
@@ -415,6 +417,7 @@ namespace_axiom(Name, Namespaced) :-
 namespace_axiom(Name, Name).
 
 % transform various proof records into an appropriate unified record
+process_inference(file(_, Name), agda_equation) :- sub_atom(Name, _, _, _, '-clause-'), !.
 process_inference(file(_, Name), input(Namespaced)) :- namespace_axiom(Name, Namespaced).
 process_inference(inference(Rule, _, Premises), Record) :-
   Rule =.. [RuleName|_],
