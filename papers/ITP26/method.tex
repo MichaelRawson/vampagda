@@ -1,0 +1,120 @@
+\section{Method}
+Using \vampire as a hammer for Agda does not seem to be immediately workable.
+\vampire cannot process everything in Agda's vocabulary, and Agda will not accept \vampire's classical proofs, even if we get one.
+Agda also lacks the automation required to do Sledgehammer-style proof reconstruction~\cite{sledgehammer} from a set of premises minimised by \vampire.
+However, by restricting \emph{both} systems to a common language, we can give Agda goals directly to \vampire and translate \vampire's proofs directly to an Agda proof term.
+\\
+\\
+\noindent
+\fbox{
+\begin{minipage}{\textwidth}
+\textbf{Observation 1.}
+Many useful Agda premises and goals are of the form $\forall \bar{x}.~R_1 \to R_2 \to \ldots \to R_n$, where every $R_i$ is an atomic type.
+This corresponds to the Horn fragment of FOL.
+\end{minipage}
+}
+\\
+
+\noindent
+The mechanics of translating an Agda goal into Horn logic are slightly more involved, but suppose for now that we have a set of definite clauses $\Gamma$ and a ground ``goal'' atom $G$, and we wish to show $\Gamma \vdash G$.
+Assuming that this is provable, and that \vampire manages to prove it, we obtain a classical proof by refutation showing $\Gamma, \lnot G \vdash \bot$.
+But what to do with this classical proof?
+This leads us to another observation.
+\\
+\\
+\noindent
+\fbox{
+\begin{minipage}{\textwidth}
+\textbf{Observation 2.}
+\vampire's inference rules conclude Horn clauses if the premises are also Horn.
+Furthermore, inferences are constructively valid when restricted to Horn clauses.
+\end{minipage}
+}
+\\
+
+\noindent
+We now have a \emph{constructive} proof of $\Gamma, (G \to \bot) \vdash \bot$, but it appears that we are still stuck as we would like simply $\Gamma \vdash G$.
+Looking at \vampire's proofs again, we make our last observation.
+\\
+\\
+\noindent
+\fbox{
+\begin{minipage}{\textwidth}
+\textbf{Observation 3.}
+\vampire proofs remain valid if goal clauses $C \to \bot$ are replaced with $C \to G$, for some ground $G$.
+\end{minipage}
+}
+\\
+
+\noindent
+This allows us to transform the proof mechanically, replacing any Horn clause of the form $C \to \bot$ with $C \to G$.
+The result is a proof showing $\Gamma, (G \to G) \vdash G$, but $G \to G$ is trivial and we obtain $\Gamma \vdash G$ immediately.
+
+Overall, this means that an Agda hole $G$ in context $\Gamma$ can be translated into an input that \vampire can attempt (\cref{sec:agda-to-vampire}), and the resulting proof can be transformed (\cref{sec:proof-transform}) into a constructive proof of $\Gamma \vdash G$ as Agda terms (\cref{sec:vampire-to-agda}), automatically filling the hole.
+We will now be precise about the details of this round-trip.
+
+
+\input{latex/example}
+
+
+
+\subsection{Transforming the Proof}
+\label{sec:proof-transform}
+At this stage we we have a set of definite clauses $\Gamma$, a ground atom $G$, and a classical proof from \vampire purporting to show $\Gamma \vdash G$.
+\vampire will in fact show $\Gamma, \lnot G \vdash \bot$.
+The input set is already in CNF, so \vampire's preprocessing rules do not apply and the proof of $\Gamma, \lnot G \vdash \bot$ will only involve rules of the superposition calculus given above\footnote{this is not quite true, but the details are not important here: more on this in \cref{sec:implementation}}.
+Let us specialise \vampire's superposition calculus to operate on Horn premises:
+\begin{mathpar}
+\inferrule{C \to P \\ P' \wedge D \to \boxed{Q}}{\sigma(C \wedge D \to \boxed{Q})}\quad\textsc{Resolution}
+\and
+\inferrule{P \wedge P' \wedge C \to \boxed{Q}}{\sigma(P \wedge C \to \boxed{Q})}\quad\textsc{Factoring}
+\and
+\inferrule{C \to l = r \\ D[l'] \to \boxed{P}}{\sigma(C \wedge D[r] \to \boxed{P})}\quad\textsc{Sup. Left}
+\and
+\inferrule{C \to l = r \\ D \to P[l']}{\sigma(C \wedge D \to P[r])}\quad\textsc{Sup. Right}
+\and
+\inferrule{s = t \wedge C \to \boxed{P}}{\sigma(C \to \boxed{P})}\quad\textsc{Equality Resolution}
+\end{mathpar}
+where $\sigma = \mgu(P, P')$ in \textsc{Resolution} and \textsc{Factoring}, $\mgu(l, l')$ in both \textsc{Superposition} variants, and $\mgu(s, t)$ in \textsc{Equality Resolution}.
+Note how each conclusion is also a Horn clause (Observation 2).
+It is not too hard to see that these rules are constructively valid, but we will show this definitively by giving a translation to Agda.
+Now consider the \fbox{boxed} atoms in the premises of some rules: these atoms could be $\bot$, i.e. when the premise is a goal clause.
+When the boxed atom is \emph{ground} (including, but not limited to, $\bot$), each such rule simply duplicates the boxed atom in the conclusion (Observation 3).
+\begin{lemma}[agnostic]
+\label{lemma:agnostic}
+For any inference of the Horn superposition calculus with a premise of the form $C \to \bot$, the conclusion is of the form $D \to \bot$.
+Furthermore, a difference instance of the same rule concludes $D \to G$ from $C \to G$ for any ground atom $G$.
+\end{lemma}
+\begin{proof}
+By case analysis on the rules of the calculus.
+\end{proof}
+
+\cref{lemma:agnostic} permits a very simple local transformation of the proof.
+First, replace the root goal clause $G \to \bot$ with the tautology $G \to G$.
+Then, for any inference in the proof that has a goal clause $C \to \bot$ as a premise, replace it with $C \to G$.
+This will produce a conclusion of the form $D \to G$.
+The final empty clause $\to \bot$ in the refutation will be transformed into a clause $\to G$, so we have $\Gamma, (G \to G) \vdash G$, from which we obtain $\Gamma \vdash G$.
+
+\subsubsection{Friedman}
+The above is similar to the technique used by Friedman in 1978~\cite{friedman} to show that any $\Pi^0_2$ sentence that is a theorem of Peano arithmetic is also a theorem of Heyting arithmetic.
+We follow Selinger's presentation~\cite{selinger}.
+
+Friedman defines the $A$-translation of a formula $F$ to be the result of replacing any atomic formula $B$ within $F$ (including $\bot$) with $B \vee A$, provided no free variable of $A$ is bound in $F$: this is shown to preserve validity in Heyting arithmetic.
+$\Pi^0_2$ sentences can be reduced to the form $\exists y.~f(x, y) = 0$ for some primitive recursive $f$: let us call this $\phi$.
+The $A$-translation of $\phi$ is $\exists y.~(f(x, y) = 0 \vee A)$, which is equivalent to $\phi \vee A$.
+Friedman first shows that if $\pa \phi$, then $\ha (\phi \to \bot) \to \bot$.
+Then, with $A = \phi$, $A$-translation yields
+$$\ha ((\phi \vee \phi) \to \phi) \to \phi$$
+and hence $\ha \phi$.
+Selinger states that as long as a theory like Heyting arithmetic can prove its axioms in both doubly-negated form and $A$-translated, Friedman's argument will work.
+\todo[inline]{But then what? What's our theory?}
+
+\subsection{Translating the Proof to Agda}
+\label{sec:vampire-to-agda}
+We now need to translate any inference of the above Horn superposition calculus into an Agda proof term.
+This is neither difficult nor novel: a very similar translation is given in a slightly different context by Burel~\cite{burel}.
+
+\subsection{Example}
+\todo[inline]{Small example: Socrates is mortal?} 
+
+

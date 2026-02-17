@@ -1,5 +1,11 @@
 SRC := ITP26.tex \
 			 intro.tex \
+			 background.tex \
+			 method.tex \
+			 implementation.tex \
+			 discussion.tex \
+			 related.tex \
+			 conclusions.tex \
 			 ITP26.bib  
 
 all: ITP26.pdf
@@ -7,8 +13,11 @@ all: ITP26.pdf
 # Dependencies
 ITP26.pdf: $(SRC)
 
-.PHONY: ITP26.tex
-ITP26.tex: latex/agda-intro.tex latex/example.tex latex/running-example.tex
+# Literate Agda files
+.PHONY: ITP26.tex background.tex method.tex
+method.tex: latex/example.tex
+background.tex: latex/agda-intro.tex
+ITP26.tex: latex/running-example.tex
 
 %.pdf: %.tex
 	TEXINPUTS=./latex:$$TEXINPUTS latexmk -pdf -f -pdflatex='pdflatex -halt-on-error' $<

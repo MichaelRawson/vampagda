@@ -1,0 +1,74 @@
+\section{Background}
+\todo[inline]{(Michael)Explain in terms of Curry-Howard, and pick up in subsections.}
+
+We assume general familiarity with classical first-order logic~\cite{smullyan} and with dependently-typed interactive theorem proving~\cite{what}.
+We will make use of the Horn fragment~\cite{horn} of first-order logic, which we now briefly recall.
+
+An \emph{atom} $P(t_1, \ldots, t_n)$ is a predicate $P$ applied to terms $t_i$, and a \emph{literal} $L$ is either an atom $A$ or its negation $\lnot A$.
+Equations $s = t$ are merely a special atom with two arguments.
+A first-order \emph{clause} is a universally-quantified disjunction of literals, from which we will elide the quantifiers.
+A Horn clause is a clause with no more than one positive literal.
+We distinguish between \emph{definite} clauses with \emph{exactly} one positive literal, and \emph{goal} clauses with \emph{no} positive literals.
+A definite clause can be written as an implication $P_1 \wedge \ldots \wedge P_n \to Q$, where each $P_i$ and $Q$ are atoms.
+Naturally, a goal clause can then be written $P_1 \wedge \ldots \wedge P_n \to \bot$, although it is really the clause $\lnot P_1 \vee \ldots \vee \lnot P_n$.
+
+When writing inference rules, we will use the letter $C$ and $D$ to indicate \emph{part} of a (Horn) clause, which may be empty.
+Two clauses which participate in an inference are assumed to have their variables renamed apart from each other.
+We will also assume that literals in a (Horn) clause may be re-ordered in order to apply a rule, as is common implicit practice.
+
+\todo[inline]{``ground'', substitutions, $t[s]$ notation}
+
+\input{latex/agda-intro}
+
+\subsection{The \vampire Automated Theorem Prover}
+\todo[inline]{\vampire and its logic, the superposition calculus, extensions, use in ``hammer'' systems}
+\vampire~\cite{vampire,vampire-diary} is a successful automated theorem prover for classical first-order logic with equality.
+It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic or inductively-defined data) and for higher-order logic, but we use only the first-order core here.
+We chose \vampire because one author was familiar with its behaviour, but we expect that this work could be succesfully transplanted on to another ATP system that uses a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
+Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
+\vampire also has potential for further extensions (\cref{sec:limitations-extensions}), further improving both its ability to prove theorems and handle Agda proof goals.
+Given the audience, at this point we would like to make a few clarifications about \vampire:
+\begin{description}
+	\item[Fully automatic.] \vampire is a completely automatic push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.
+\item[No magic.] The validity of a statement in first-order logic is undecidable in theory and hard in practice. \vampire is very good at proving theorems and can even disprove some non-theorems, but still may not terminate in reasonable time.
+\item[Classical first-order logic.] \vampire is a classical system. The law of the excluded middle and other dicta of classical logic --- such as the non-emptiness of domains --- are baked very deeply into the system and cannot be disabled. Similarly, \vampire draws a hard line between \emph{terms}, which are spoken about, and \emph{formulas}, which do the speaking.
+\item[Trust.] \vampire has no proof terms, kernel, or similar safety mechanism, and its proofs are simply a series of steps in its internal calculus that should be treated as \emph{untrusted}.
+\end{description}
+
+\vampire, like other saturation-based ATPs, works by refutation.
+Given an input containing axioms and a conjecture, the conjecture is negated and added to the axioms to form an input set of formulae.
+These formulae are then preprocessed into \emph{clause normal form} (CNF), a set of clauses.
+% These are written without the quantifier, so that $\lnot P(x, c) \vee Q(x, y)$ means $\forall x\forall y.~\lnot P(x, c) \vee Q(x, y)$.
+% Associativity and commutativity of $\vee$ is considered implicit.
+\emph{Search} now begins: \vampire applies the inference rules of its calculus to derive more and more consequences of the clauses, working fairly so that a proof --- if it exists --- will eventually be found.
+When \vampire derives the empty clause (falsum), it has proved that the original conjecture is a theorem of the input axioms.
+\vampire implements the \emph{superposition} calculus~\cite{handbook}, a complete calculus for classical first-order logic with special treatment for the equality predicate.
+For the sake of efficiency the calculus has many restrictions on rules, but for our purposes this can be ignored.
+The relevant inference rules are as follows:
+\begin{mathpar}
+\inferrule{L \vee C \\ \lnot L' \vee D}{\sigma(C \vee D)}\quad\textsc{Resolution}
+\and
+\inferrule{L \vee L' \vee C}{\sigma(L \vee C)}\quad\textsc{Factoring}
+\and
+\inferrule{l = r \vee C \\ L[l'] \vee D}{\sigma({L[r] \vee C \vee D})}\quad\textsc{Superposition}
+\and
+\inferrule{s \neq t \vee C}{\sigma(C)}\quad\textsc{Equality Resolution}
+\end{mathpar}
+where the substitution $\sigma$ is  $\mgu(L, L')$ in \textsc{Resolution} and \textsc{Factoring}, $\mgu(l, l')$ in \textsc{Superposition}, and $\mgu(s, t)$ in \textsc{Equality Resolution}.
+The function $\mgu(s, t)$ computes the \emph{most general unifier} of $s$ and $t$, which is unique in first-order logic.
+A unifier of $s$ and $t$ is a mapping from variables to terms such that $\sigma(s)$ is identical to $\sigma(t)$.
+
+To build intuition for these rules, it is helpful to imagine that the unified terms and literals are already identical in the premises.
+\textsc{Resolution} can then be seen as case analysis on the Boolean $L$, \textsc{Factoring} as an application of the identity $(p \vee p) \equiv p$, \textsc{Superposition} as conditional rewriting, and \textsc{Equality Resolution} as removing an obviously-false literal $t \neq t$ from a clause.
+The full version of each rule can be seen as first (partially) instantiating universal quantifiers according to $\sigma$, then applying the rule without unification.
+
+\begin{example}[resolution]
+	The following concrete inference is an instance of the resolution rule. The computed most general unifier $\sigma = \mgu(P(x, f(y)), P(c, z)) = \{x \mapsto c,~z \mapsto f(y)\}$.
+\begin{mathpar}
+\inferrule{P(x, f(y)) \vee Q(y) \\ \lnot P(c, z) \vee \lnot R(z)}{Q(y) \vee \lnot R(f(y))}\quad\textsc{Resolution}
+\end{mathpar}
+\end{example}
+
+\subsection{Proof Transformation}
+\todo[inline]{The A-transformation, et al}
+

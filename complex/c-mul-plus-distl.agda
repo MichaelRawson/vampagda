@@ -20,6 +20,7 @@ private
   vamp-goal = print-prog (props
                           ++  [ kgoal *ᶜ-+ᶜ-distl ])
 
+
 *ᶜ-+ᶜ-distl x y z = vampagda-f2410 where
   open import Agda.Builtin.Nat
   vampagda-f10 : ∀ (x0 : complex.defs.ℝ) (x1 : complex.defs.ℝ) → (complex.defs._+_ x0 x1) ≡ (complex.defs._+_ x1 x0)
