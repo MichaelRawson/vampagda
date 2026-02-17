@@ -15,7 +15,7 @@ ITP26.pdf: $(SRC)
 
 # Literate Agda files
 .PHONY: ITP26.tex background.tex method.tex
-method.tex: latex/example.tex
+method.tex: latex/agda-to-vampire.tex
 background.tex: latex/agda-intro.tex
 ITP26.tex: latex/running-example.tex
 
