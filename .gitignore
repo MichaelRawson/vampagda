@@ -3,3 +3,14 @@
 *.agdai
 *.p
 *.smt2
+
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.pdf
+*.ptb
+*.vtc
