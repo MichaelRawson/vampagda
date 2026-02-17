@@ -1,8 +1,12 @@
 \begin{code}[hide]
 -- Uncomment for interactive editing with no extra flags.
--- module papers.ITP26.example where
+-- module papers.ITP26.agda-to-vampire where
 
 open import Relation.Binary.PropositionalEquality hiding ([_])
+open import Data.String using (String)
+open import Data.List
+open import Extract
+open import Smt
 \end{code}
 
 
@@ -10,39 +14,146 @@ open import Relation.Binary.PropositionalEquality hiding ([_])
 % TODO(artem) Rename this file, this is not an example anymore.
 \subsection{\label{sec:agda-to-vampire}Translating Agda Terms to Horn Clauses}
 
-\todo[inline]{(Artem)Explain the checking process of the goal,
-translation of axioms, functions and data types.  Not too many
-technical details, but general shape of what is allowed.  And
-what happens if the goal is not supported.
+The translation of Agda formulae proceeds in three conceptual stages:
+(i) reflecting the user‑defined definitions;
+(ii) checking that these definitions lie within the supported language fragment; and
+(iii) converting the reflected terms to the input language of \vampire.
+Unlike the strict fragment characterisation employed in~\cite{struth-agda-atp},
+we prioritise ease of use.  Consequently we rely on Agda's reflection
+facilities rather than on labour‑intensive manual encodings.  This apparent
+laxity is justified as the overall process of finding a valid proof may
+fail.  There is no guarantee that the
+back‑end ATP will discover a proof; even if a proof is found, the
+translated proof may be unsound, whcih is why the imported proof must be
+type‑checked, which may itself fail.  Moreover, as our integration evolves,
+this modular approach facilitates experimentation with new features.
 
-How do we decide whether to translate to data or proposition
-(vampire sense).}
 
-\todo[inline]{How exactly is this done? No practical machinery etc yet, just theory.}
-
-Here is a very rudimentary theory of vector spaces, containing just a
-definition of the zero vector \AF{ze}, addition \AF{\_+\_} and negation \AF{-\_},
-together with three theorems: associativity of addition, left‑hand neutrality
-of zero and left‑hand inverse for addition.
+\paragraph*{Reflection}
+We provide a collection of macros that accept the name of an Agda definition
+and emit a \vampire‑compatible representation.  In particular:
+\begin{itemize}
+\item \AM{kty} declares a new sort to \vampire.
+\item \AM{kdata} translates an inductive algebraic
+data type (without parameters or indices) into a built‑in datatype declaration,
+handling constructors and ensuring well‑foundedness, thereby enabling inductive reasoning.
+\item \AM{kfun} converts functions given by pattern‑matching equations
+into a function symbol with the appropriate type signature, together with
+clauses that become axioms.
+\end{itemize}
+As an illustration, consider addition on Peano‑encoded natural numbers:
+\begin{code}[hide]
+module _ where
+module Ex where
+\end{code}
 \begin{code}
+  data Nat : Set where           -- (declare-datatype nat 
+    ze : Nat                     --  ((ze)
+    su : (n : Nat) → Nat         --   (su (n nat)))) 
+
+  add : Nat → Nat → Nat          -- (declare-fun add (nat nat) nat)
+  add ze x = x                   -- (assert (! (forall ((x nat)) 
+                                 --            (= (add ze x) x)) :named add-clause-1))
+  add (su x) y = su (add x y)    -- (assert (! (forall ((x nat)(y nat))
+                                 --            (= (add (su x) y) (su (add x y))))
+                                 --  :named add-clause-2))
+\end{code}
+Stated theorems (\eg{} some facts about natural numbers) can be turned
+into an axiom using the \AM{kthm} macro; this simply translates the type into an assertion.
+Note that we do not verify the existence of a proof --- we only inspect the type.
+Finally, the \AM{kgoal} macro is used to translate goals that we wish
+to prove.
+
+
+\paragraph*{Conformity checks}
+The macros above impose several constraints on the shape of the supplied
+datatypes and functions.  If these constraints are violated, the translation
+aborts with an error. Specifically:
+\begin{itemize}
+\item For inductively defined datatypes we require parameters
+or indices are not permitted.  Although \vampire offers limited support for
+parametrised types such as polymorphic lists, we currently do not
+handle them.
+\item For functions we demand arguments of simple, non‑dependent types, thereby
+precluding the construction of dependent $\Pi$‑types.
+\item For theorems we enforce that the overall type resides in the Horn
+fragment.  Consequently, the type may contain a mixture of named arguments of
+simple datatypes and propositional components that reference variables of
+simple types, while the right‑hand side must be a proposition.  At present the
+only supported proposition is propositional equality, which implicitly means
+that we assume UIP in Agda.
+\item Goals, like theorems, must be in Horn form.  During translation we
+convert all premises of the goal into named constants and negate the right‑hand
+side using \emph{assert‑not}.
+\end{itemize}
+
+
+\paragraph*{Translation} 
+The macros generate a compact S‑expression‑like abstract syntax tree, which is
+subsequently rendered as a string.  This string is fed to \vampire; the
+resulting proof is processed by the proof‑converter described in
+Section~\ref{sec:implementation} and finally emitted as Agda code.
+
+\paragraph*{Example}
+To demonstrate the workflow, we consider a rudimentary theory of vector spaces
+comprising a zero vector \AF{ze}, addition \AF{\_+\_}, and negation \AF{-\_},
+together with three axioms: associativity of addition, left‑hand neutrality of
+zero, and left‑hand inverse for addition:
+\begin{mathpar}
+\codeblock{\begin{code}
 postulate
   V     : Set
   ze    : V
   _+_   : V → V → V
   -_    : V → V
-
+\end{code}
+}
+\and
+\codeblock{\begin{code}
   assoc : ∀ u v w → (u + v) + w ≡ u + (v + w)
   neutl : ∀ u → ze + u ≡ u
   negl  : ∀ u → (- u) + u ≡ ze
 \end{code}
-
-
-These definitions are sufficient to prove the uniqueness of zero, expressed by
-the following theorem. For the moment we merely declare the statement; the
-proof will be obtained via Vampire.
+}
+\end{mathpar}
+These declarations suffice to state the uniqueness of the zero vector,
+expressed by the following theorem (the proof will be obtained from \vampire):
 \begin{code}
 ze-uniq : ∀ u v → (e : u + v ≡ v) → u ≡ ze
 \end{code}
+To obtain the goal we first extract the type \AF{V}, the types of the
+functions \AF{\_+\_}, \AF{-\_} and the constant \AF{ze} (treated as a nullary
+function).  We then supply the three axioms and finally specify the goal to be
+proved.  As can be seen, only the names of the definitions need to be provided;
+the conversion rest is performed automatically by the reflection machinery:
+\begin{code}
+ze-uniq-v : String
+ze-uniq-v = print-prog  (kty V
+                         ∷ kfun-ty _+_ ∷ kfun-ty -_ ∷ kfun-ty ze
+                         ∷ kthm neutl  ∷ kthm negl  ∷ kthm assoc
+                         ∷ kgoal ze-uniq ∷ [])
+\end{code}
+Evaluating \AF{ze‑uniq‑v} yields the following Vampire‑compatible definitions:
+\begin{Verbatim}
+(declare-sort vec.V 0)
+(declare-fun vec._+_ (vec.V vec.V) vec.V)
+(declare-fun vec.-_ (vec.V) vec.V)
+(declare-const vec.ze vec.V)
+(assert (! (forall ((u vec.V))
+                    (= (vec._+_ (vec.ze ) u) u)) :named vec.neutl))
+(assert (! (forall ((u vec.V)) 
+                    (= (vec._+_ (vec.-_ u) u) (vec.ze ))) :named vec.negl))
+(assert (! (forall ((u vec.V) (v vec.V) (w vec.V))
+                    (= (vec._+_ (vec._+_ u v) w) (vec._+_ u (vec._+_ v w))))
+                    :named vec.assoc))
+(declare-const u vec.V)
+(declare-const v vec.V)
+(assert (! (forall () (= (vec._+_ u v) v)) :named e))
+(assert-not (! (= u (vec.ze )) :named vec.ze-uniq))
+\end{Verbatim}
+The resulting proof is non‑trivial and is not discovered by Agda's built‑in
+automatic proof search.  \vampire, however, finds a correct proof instantly;
+for brevity the proof term is omitted here.
 
 \begin{code}[hide]
 ze-uniq u v e = vampagda-f93 where
@@ -88,41 +199,6 @@ ze-uniq u v e = vampagda-f93 where
   vampagda-f88 = (trans vampagda-f87 (vampagda-f27 u))
   vampagda-f93 : u ≡ ze
   vampagda-f93 = (vampagda-f12 vampagda-f88)
- 
-open import Data.String using (String)
-open import Data.List
-open import Extract
-open import Smt
 \end{code}
-
-To extract the goal we first retrieve the type \AF{V}, the types of the
-functions \AF{\_+\_}, \AF{-\_} and the constant \AF{ze} (treated as a nullary
-function). We then supply the three theorems, and finally specify the goal that
-we wish to prove. Note that only the names of the definitions need to be
-provided; the conversion into Vampire syntax is carried out by the reflection
-machinery.
-\begin{code}
-ze-uniq-v : String
-ze-uniq-v = print-prog (kty V
-                        ∷ kfun-ty _+_ ∷ kfun-ty -_ ∷ kfun-ty ze
-                        ∷ kthm neutl  ∷ kthm negl  ∷ kthm assoc
-                        ∷ kgoal ze-uniq ∷ [])
-\end{code}
-
-Evaluating \AF{ze‑uniq‑v} yields the following definitions that can be directly
-passed to Vampire:
-\begin{Verbatim}
-(declare-sort vec.V 0)
-(declare-fun vec._+_ (vec.V vec.V) vec.V)
-(declare-fun vec.-_ (vec.V) vec.V)
-(declare-const vec.ze vec.V)
-(assert (! (forall ((u vec.V)) (= (vec._+_ (vec.ze ) u) u)) :named vec.neutl))
-(assert (! (forall ((u vec.V)) (= (vec._+_ (vec.-_ u) u) (vec.ze ))) :named vec.negl))
-(assert (! (forall ((u vec.V) (v vec.V) (w vec.V)) (= (vec._+_ (vec._+_ u v) w) (vec._+_ u (vec._+_ v w)))) :named vec.assoc))
-(declare-const u vec.V)
-(declare-const v vec.V)
-(assert (! (forall () (= (vec._+_ u v) v)) :named e))
-(assert-not (! (= u (vec.ze )) :named test.thm))
-\end{Verbatim}
 
 
