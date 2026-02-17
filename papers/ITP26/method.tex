@@ -1,55 +1,35 @@
 \section{Method}
-Using \vampire as a hammer for Agda does not seem to be immediately workable.
+Using \vampire to dispatch Agda goals does not seem to be workable at first sight.
 \vampire cannot process everything in Agda's vocabulary, and Agda will not accept \vampire's classical proofs, even if we get one.
 Agda also lacks the automation required to do Sledgehammer-style proof reconstruction~\cite{sledgehammer} from a set of premises minimised by \vampire.
 However, by restricting \emph{both} systems to a common language, we can give Agda goals directly to \vampire and translate \vampire's proofs directly to an Agda proof term.
-\\
-\\
-\noindent
-\fbox{
-\begin{minipage}{\textwidth}
+\begin{tcolorbox}
 \textbf{Observation 1.}
-Many useful Agda premises and goals are of the form $\forall \bar{x}.~R_1 \to R_2 \to \ldots \to R_n$, where every $R_i$ is an atomic type.
-This corresponds to the Horn fragment of FOL.
-\end{minipage}
-}
-\\
-
+Many useful Agda premises and goals are of the form
+$$\forall \bar{x}.~R_1 \to R_2 \to \ldots \to R_n$$
+where every $R_i$ is an atomic type. This corresponds to the Horn fragment of FOL.
+\end{tcolorbox}
 \noindent
-The mechanics of translating an Agda goal into Horn logic are slightly more involved, but suppose for now that we have a set of definite clauses $\Gamma$ and a ground ``goal'' atom $G$, and we wish to show $\Gamma \vdash G$.
+There are more details involved in translating an Agda goal into Horn logic (\cref{sec:agda-to-vampire}), but suppose for now that we have a set of definite clauses $\Gamma$ and a ground ``goal'' atom $G$, and we wish to show $\Gamma \vdash G$.
 Assuming that this is provable, and that \vampire manages to prove it, we obtain a classical proof by refutation showing $\Gamma, \lnot G \vdash \bot$.
-But what to do with this classical proof?
+But we would simply like $\Gamma \vdash G$, with no extra negations.
 This leads us to another observation.
-\\
-\\
-\noindent
-\fbox{
-\begin{minipage}{\textwidth}
+\begin{tcolorbox}
 \textbf{Observation 2.}
 \vampire's inference rules conclude Horn clauses if the premises are also Horn.
-Furthermore, inferences are constructively valid when restricted to Horn clauses.
-\end{minipage}
-}
-\\
-
-\noindent
-We now have a \emph{constructive} proof of $\Gamma, (G \to \bot) \vdash \bot$, but it appears that we are still stuck as we would like simply $\Gamma \vdash G$.
-Looking at \vampire's proofs again, we make our last observation.
-\\
-\\
-\noindent
-\fbox{
-\begin{minipage}{\textwidth}
-\textbf{Observation 3.}
-\vampire proofs remain valid if goal clauses $C \to \bot$ are replaced with $C \to G$, for some ground $G$.
-\end{minipage}
-}
-\\
-
+Furthermore, \vampire's Horn proofs remain valid if goal clauses $C \to \bot$ are systematically replaced with $C \to G$, for some ground $G$.
+\end{tcolorbox}
 \noindent
 This allows us to transform the proof mechanically, replacing any Horn clause of the form $C \to \bot$ with $C \to G$.
-The result is a proof showing $\Gamma, (G \to G) \vdash G$, but $G \to G$ is trivial and we obtain $\Gamma \vdash G$ immediately.
-
+The result is a classical proof showing $\Gamma, (G \to G) \vdash G$, but $G \to G$ is trivial and we obtain $\Gamma \vdash G$ immediately.
+But we still require a constructive proof.
+\begin{tcolorbox}
+\textbf{Observation 3.}
+\vampire's core calculus is constructively valid.
+\end{tcolorbox}
+\noindent
+This last observation may be surprising to some, but it is true.
+The classical aspects of \vampire are confined to the normal form translation (which may e.g. perform double-negation elimination), and the principle of proof by refutation.
 Overall, this means that an Agda hole $G$ in context $\Gamma$ can be translated into an input that \vampire can attempt (\cref{sec:agda-to-vampire}), and the resulting proof can be transformed (\cref{sec:proof-transform}) into a constructive proof of $\Gamma \vdash G$ as Agda terms (\cref{sec:vampire-to-agda}), automatically filling the hole.
 We will now be precise about the details of this round-trip.
 
