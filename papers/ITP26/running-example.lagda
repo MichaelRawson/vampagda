@@ -1,199 +1,276 @@
-\section{\label{sec:running}Running Example}
-\todo[inline]{Introduce the running example}
-\todo[inline]{Identify conjecture, translate conjecture, get Vampire proof, translation, beautification}
-
-
 \begin{code}[hide]
 --module papers.ITP26.running-example where
 
-
 open import Relation.Binary.PropositionalEquality
 open import Data.Nat as ℕ using (ℕ; zero; suc)
-open import Data.Nat.Properties as ℕ using (suc-injective)
 import Algebra.Structures as AlgebraStructures
 import Algebra.Definitions as AlgebraDefinitions
-open import Function using (_∘_)
-
-infixl 10 _⊡_
-_⊡_ = trans
-
+module _ where
 \end{code}
 
+\section{\label{sec:running}Running Example}
 
-Our running example originates from work on the formalisation of Fast Fourier
-Transform (FFT) algorithms and the proof of their correctness.  Although the
-classical presentation of the FFT employs complex numbers---as originally
-introduced by Fourier---the algorithm is in fact generic with respect to the
-underlying field: any algebraic structure possessing roots of unity that
-satisfy suitable properties may be used.  Consequently, we first introduce the
-notion of a commutative ring with roots of unity and enumerate the requisite
-properties.  We then axiomatise the real numbers and elementary trigonometry,
-and represent complex numbers as pairs of reals.  The most challenging
-aspect---where our system proves particularly valuable---is demonstrating that this
-representation of complex numbers satisfies all the stipulated properties.
-\begin{code}
-record Complex : Set₁ where
-  field
+To illustrate the practicality of the proposed Agda–Vampire integration 
+we present a running example drawn from a real‑world formalisation effort.
+The problem was selected because of:
+\begin{itemize}
+  \item practical relevance --- it arose during one of our own formalisation
+    projects;
+  \item non‑triviality --- the built‑in proof search was unable to discharge
+    neither of the goal, and a seasoned Agda developer required roughly two days
+    to complete the proof (available in supplementary materials as
+    \texttt{ICplx.agda});
+  \item structure amenable to automation --- the difficulty lies primarily in
+    mechanically assembling the constituent lemmas, whereas the underlying
+    mathematical insight is comparatively straightforward.  Consequently, the
+    primary aim is not to discover novel proof structure but to automate the
+    tedious goal‑discharge phase.
+\end{itemize}
+
+When formalising Fast Fourier Transform (FFT) algorithms and proving their
+correctness, we wish to abstract away from the classical presentation that
+relies on complex numbers.  Instead we aim to generalise the algorithm to any
+commutative ring equipped with roots of unity.  As a sanity check we must
+verify that our chosen axioms behave correctly for the familiar case of complex
+numbers and their roots of unity. To this end we first introduce an axiomatic
+theory of the reals together with elementary trigonometry.  From these
+foundations we derive the conventional representation of complex numbers as
+ordered pairs of reals and define roots of unity via complex exponentiation.
+Finally we employ our system to confirm that this encoding satisfies the
+required properties.
+
+We begin by declaring the interface that captures the algebraic operations and
+their associated laws.  The module Interface introduces a carrier set \AF{F}
+together with addition, negation, multiplication, distinguished constants
+\AF{𝟘ᶠ} and \AF{𝟙ᶠ}, and a primitive for roots of unity, \AF{-ωᶠ}.  The latter
+takes two natural numbers $n$ and $k$ and denotes the primitive $n$-th root of
+unity raised to the $k$-th power.  Because roots of unity are traditionally
+defined only for $n>0$, we adopt the convention where \AF{-ωᶠ} $n$ denotes
+$(n+1)$-th root of unty.  In other words we (morally) interpret \AF{-ωᶠ} \AB{n}
+\AB{k} as $\exp ({-i2πk} / (1 + n))$ thereby avoiding the degenerate case
+$n=0$.
+\begin{code}[hide]
+module Interface where
+  postulate
 \end{code}
 \begin{mathpar}
 \codeblock{\begin{code}
-    ℂ    : Set
-    _+_  : ℂ → ℂ → ℂ
-    -_   : ℂ → ℂ
-    _*_  : ℂ → ℂ → ℂ
-    𝟘    : ℂ
-    𝟙    : ℂ
-
-    -- exp (-i2πk / (1 + n))
-    -ω   : (n : ℕ) → (k : ℕ) → ℂ
+    𝔽     : Set
+    _+ᶠ_  : 𝔽 → 𝔽 → 𝔽
+    -ᶠ_   : 𝔽 → 𝔽
+    _*ᶠ_  : 𝔽 → 𝔽 → 𝔽
+    𝟘ᶠ    : 𝔽
+    𝟙ᶠ    : 𝔽
+    -ωᶠ   : (n : ℕ) → (k : ℕ) → 𝔽
 \end{code}
 \begin{code}[hide]
-  infix  8 -_
-  infixl 7 _*_
-  infixl 6 _+_
-  open AlgebraDefinitions {A = ℂ} _≡_
-  
-  field
+  infix  8 -ᶠ_
+  infixl 7 _*ᶠ_
+  infixl 6 _+ᶠ_
+  open AlgebraDefinitions {A = 𝔽} _≡_
+  variable
+    x y z : ℕ
+  infixl 6 _+ⁿ_
+  infixl 7 _*ⁿ_
+  _+ⁿ_ = ℕ._+_
+  _*ⁿ_ = ℕ._*_
+  postulate
 \end{code}
 }
 \and
 \codeblock{\begin{code}
-    +-assoc : Associative _+_
-    +-comm : Commutative _+_
-    +-idl : LeftIdentity 𝟘 _+_
-    +-inv : LeftInverse 𝟘 -_ _+_
-
-    *-assoc : Associative _*_
-    *-comm : Commutative _*_
-    *-idl : LeftIdentity 𝟙 _*_
-
-    *-+-dist : _*_ DistributesOverˡ _+_
+    +ᶠ-assoc    : Associative _+ᶠ_
+    +ᶠ-comm     : Commutative _+ᶠ_
+    +ᶠ-idl      : LeftIdentity 𝟘ᶠ _+ᶠ_
+    +ᶠ-inv      : LeftInverse 𝟘ᶠ -ᶠ_ _+ᶠ_
+    *ᶠ-assoc    : Associative _*ᶠ_
+    *ᶠ-comm     : Commutative _*ᶠ_
+    *ᶠ-idl      : LeftIdentity 𝟙ᶠ _*ᶠ_
+    *ᶠ-+ᶠ-dist  : _*ᶠ_ DistributesOverˡ _+ᶠ_
 \end{code}
 }
-\and
+\end{mathpar}
+The right-hand side records the algebraic laws required for \AF{𝔽} to
+constitute a commutative ring.  These names used in types are defined
+in Agda's standard library and expand to the expected formulations.
+For instnace \AF{Commutative} \AF{\_+ᶠ\_} expands to: ∀ \AB{x} \AB{y} →
+\AB{x} \AF{+ᶠ} \AB{y} \AF{≡} \AB{y} \AF{+ᶠ} \AB{x}.
+
+We now postulate the properties of \AF{-ωᶠ} that stem from the algebra
+of exponents.  Interpreting $z = e^{-2\pi}$, the intended equalities are:
+$$
+  z^{0/x} = 1\qquad
+  z^{yx/x} = 1\qquad
+  z^{xz/xy} = z^{z/y}\qquad
+  z^{(y + z)/x} = z^{y/x}z^{z/x}
+$$
+Because of our encoding, these statements must be expressed in a slightly more
+involved form, which we capture in the following Agda types. These lemmas
+constitute the logical backbone of the subsequent development.
+\begin{code}
+    ω-x-0    :  -ωᶠ x 0 ≡ 𝟙ᶠ                      
+    ω-x-yx   :  -ωᶠ x ((1 +ⁿ x) *ⁿ y) ≡ 𝟙ᶠ     
+    ω-xy-xz  :  -ωᶠ (x +ⁿ y +ⁿ (x *ⁿ y)) ((1 +ⁿ x) *ⁿ z) ≡ -ωᶠ y z
+    ω-x-y+z  :  -ωᶠ x (y +ⁿ z) ≡ -ωᶠ x y *ᶠ -ωᶠ x z
+\end{code}
+
+Next, on the left we introduce an axiomatic theory of the real numbers.  The signature
+includes the usual arithmetic operations, a primitive embedding of natural
+numbers \AF{ι}, a unary minus, an multiplicative "inverse" operation \AF{inv}
+which should be thought of as $\AF{inv}\ x = 1/(1 + x)$, and the elementary
+trigonometric functions \AF{sin} and \AF{cos}.  In the middle we we define derived
+operations: binary subtraction through unary minus, ``division'' through \AF{inv}
+and the notions of zero and one through \AF{ι}.  After that we deine properties of
+injection \AF{ι}. On the right we require reals to be a commutative ring.
+\begin{code}[hide]
+postulate
+\end{code}
+\begin{mathpar}
 \codeblock{\begin{code}
-    ω-n-0  : ∀ {n}   → -ω n 0 ≡ 𝟙
-    ω-n-mn : ∀ {n m} → -ω n ((1 ℕ.+ n) ℕ.* m) ≡ 𝟙
-    ω-xy-xk : ∀ {x y k} → -ω (x ℕ.+ y ℕ.+ (x ℕ.* y)) ((1 ℕ.+ x) ℕ.* k) ≡ -ω y k 
-    ω-n-x+y : ∀ {n x y} → -ω n (x ℕ.+ y) ≡ -ω n x * -ω n y
+  ℝ      : Set
+  π      : ℝ
+  _+_    : ℝ → ℝ → ℝ
+  _*_    : ℝ → ℝ → ℝ
+  ι      : ℕ → ℝ
+  -_     : ℝ → ℝ
+  inv    : ℕ → ℝ
+  sin    : ℝ → ℝ
+  cos    : ℝ → ℝ
+\end{code}
+\begin{code}[hide]
+infixl 6 _-_
+infixl 6 _+_
+infixl 6 -_
+infixl 10 _*_
+infixl 10 _/_
+open AlgebraDefinitions {A = ℝ} _≡_
+
+variable
+  x y z : ℝ
+  m n k : ℕ
+
+infixl 6 _+ⁿ_
+infixl 7 _*ⁿ_
+_+ⁿ_ = ℕ._+_
+_*ⁿ_ = ℕ._*_
+_-_ : ℝ → ℝ → ℝ
+_/_ : ℝ → ℕ → ℝ
+\end{code}
+}
+%\and
+\codeblock{
+\begin{AgdaSuppressSpace}
+\begin{code}
+a - b = a + (- b)
+𝟘 = ι 0
+𝟙 = ι 1
+a / n = a * inv n
+\end{code}
+\begin{code}[hide]
+postulate
+\end{code}
+\begin{code}
+  inv-* : ι (1 +ⁿ n) * inv n ≡ 𝟙
+  ι-inj : ι n ≡ ι m → m ≡ n
+  ι-+ : ι (m +ⁿ n) ≡ ι m + ι n
+  ι-* : ι (m *ⁿ n) ≡ ι m * ι n
+\end{code}
+\end{AgdaSuppressSpace}
+}
+%\and
+\codeblock{\begin{code}
+  +-assoc : Associative _+_
+  +-comm : Commutative _+_
+  +-idl : LeftIdentity 𝟘 _+_
+  +-invl : LeftInverse 𝟘 -_ _+_
+  *-assoc : Associative _*_
+  *-comm : Commutative _*_
+  *-idl : LeftIdentity 𝟙 _*_
+  *-+-distl : _*_ DistributesOverˡ _+_
+\end{code}
+}
+\end{mathpar}
+The trigonometric equalities that follow are sufficient to derive the
+usual identities for complex exponentiation:
+\begin{mathpar}
+\codeblock{\begin{code}
+  sin[-x]  : sin (- x) ≡ - sin x
+  cos[-x]  : cos (- x) ≡   cos x
+  sin[2πn] : sin (ι 2 * π * ι n) ≡ 𝟘
+\end{code}
+}
+\codeblock{\begin{code}
+  cos[2πn] : cos (ι 2 * π * ι n) ≡ 𝟙
+  sin[x+y] : sin (x + y) ≡ sin x * cos y + cos x * sin y
+  cos[x+y] : cos (x + y) ≡ cos x * cos y - sin x * sin y
 \end{code}
 }
 \end{mathpar}
 
-\todo[inline]{Explain why $\omega$ equalities are so weird.}
-We now introduce an axiomatic description of the real numbers.
-\begin{code}
-record Real : Set₁ where
-  field
-\end{code}
+Having prepared the real and trigonometric infrastructure, we implement complex
+numbers as ordered pairs of reals and define the usual arithmetic operations.
+Complex exponentiation is defined via the Euler formula, and roots of unity
+are obtained by applying this function to the appropriate angle.  Note that
+our "division" by $n$ aligns with the desired definition of
+\AF{-ω} which expects the first argument to be non-zero.
 \begin{mathpar}
 \codeblock{\begin{code}
-    ℝ      : Set
-    π      : ℝ
-    _+_    : ℝ → ℝ → ℝ
-    _*_    : ℝ → ℝ → ℝ
-    fromℕ  : ℕ → ℝ
-    -_     : ℝ → ℝ
-    inv    : (x : ℕ) → ℝ
-\end{code}
-\begin{code}[hide]
-  infixl 6 _-_
-  infixl 6 _+_
-  infixl 6 -_
-  infixl 10 _*_
-  infixl 10 _/_
-  open AlgebraDefinitions {A = ℝ} _≡_
-
+data ℂ : Set where
+  _+_i : (re im : ℝ) → ℂ
 \end{code}
 }
 \and
 \codeblock{\begin{code}
-  -- derived operations
-  _-_ : ℝ → ℝ → ℝ
-  a - b = a + (- b)
-  
-  𝟘 = fromℕ 0
-  𝟙 = fromℕ 1
-  
-  _/_ : ℝ → ℕ → ℝ
-  a / n = a * inv n
-\end{code}
-\begin{code}[hide]
-  field
+ιᶜ : ℕ → ℂ
+ιᶜ n = ι n + 𝟘 i 
 \end{code}
 }
 \and
 \codeblock{\begin{code}
-    +-assoc : Associative _+_
-    +-comm : Commutative _+_
-    +-idl : LeftIdentity 𝟘 _+_
-    +-invl : LeftInverse 𝟘 -_ _+_
-
-    *-assoc : Associative _*_
-    *-comm : Commutative _*_
-    *-idl : LeftIdentity 𝟙 _*_
-
-    *-+-distl : 
-      _*_ DistributesOverˡ _+_
-\end{code}
-}
-\end{mathpar}
-\begin{mathpar}
-\codeblock{\begin{code}
-    -- 1 / (1 + x)
-    inv-mull : ∀ x → fromℕ (suc x) * inv x  ≡ 𝟙
-    fromℕ-inj : ∀ x y → fromℕ x ≡ fromℕ y → x ≡ y
-    fromℕ-+ : ∀ m n → fromℕ (m ℕ.+ n) ≡ fromℕ m + fromℕ n
-    fromℕ-* : ∀ m n → fromℕ (m ℕ.* n) ≡ fromℕ m * fromℕ n
-\end{code}
-\begin{code}[hide]
-  field
+𝟘ᶜ = ιᶜ 0
+𝟙ᶜ = ιᶜ 1
 \end{code}
 }
 \and
 \codeblock{\begin{code}
-    sin : ℝ → ℝ
-    cos : ℝ → ℝ
-    sin[-x] : ∀ x → sin (- x) ≡ - sin x
-    cos[-x] : ∀ x → cos (- x) ≡   cos x
-    sin[2πn] : ∀ n → sin (fromℕ 2 * π * fromℕ n) ≡ 𝟘
-    cos[2πn] : ∀ n → cos (fromℕ 2 * π * fromℕ n) ≡ 𝟙
-    sin[x+y] : ∀ x y → sin (x + y) ≡ sin x * cos y + cos x * sin y
-    cos[x+y] : ∀ x y → cos (x + y) ≡ cos x * cos y - sin x * sin y
+_+ᶜ_ : ℂ → ℂ → ℂ
+(a + b i) +ᶜ (c + d i) = (a + c) + (b + d) i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+-ᶜ_ : ℂ → ℂ
+-ᶜ (x + y i) = (- x) + (- y) i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+_*ᶜ_ : ℂ → ℂ → ℂ
+(a + b i) *ᶜ (c + d i) = (a * c - b * d) + (a * d + b * c) i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+e^i_ : ℝ → ℂ
+e^i_ x = (cos x) + (sin x) i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+-ωᶜ : ℕ → ℕ → ℂ
+-ωᶜ n k = e^i (- ι 2 * π * ι k / n)
 \end{code}
 }
 \end{mathpar}
 
-Finally, we implement the \AM{Complex} interface using a pair of
-reals, and we obtain the required root of unity via the standard trigonometric
-functions.  The aim is to prove that the implementation below satisfies the
-theory presented earlier.
-
-\begin{code}
-module IComplex (r : Real) where
-  open Real r
-
-  data ℂ : Set where
-    _+_i : (re im : ℝ) → ℂ
-
-  fromℕᶜ : ℕ → ℂ
-  fromℕᶜ n = fromℕ n + 𝟘 i 
-
-  𝟘ᶜ = fromℕᶜ 0
-  𝟙ᶜ = fromℕᶜ 1
-
-  _+ᶜ_ : ℂ → ℂ → ℂ
-  (a + b i) +ᶜ (c + d i) = (a + c) + (b + d) i
-
-  -ᶜ_ : ℂ → ℂ
-  -ᶜ (x + y i) = (- x) + (- y) i
-
-  _*ᶜ_ : ℂ → ℂ → ℂ
-  (a + b i) *ᶜ (c + d i) = (a * c - b * d) + (a * d + b * c) i
-
-  e^i_ : ℝ → ℂ
-  e^i_ x = (cos x) + (sin x) i
-
-  -ωᶜ : ℕ → ℕ → ℂ
-  -ωᶜ n k = e^i (- fromℕ 2 * π * fromℕ k / n)
-\end{code}
+The aim now is to demonstrate that the twelve theorems---eight concerning ring
+properties and four concerning roots‑of‑unity properties---introduced at the
+beginning of this section hold for \AF{ℂ} under the operations defined above. We
+translate the preceding definitions, together with the properties of the real
+and natural numbers, into \vampire and apply the prover to each goal. Detailed
+specifications are provided in the supplementary material located in the
+subdirectory \texttt{complex}. Here we simply note that all twelve theorems were proved
+automatically in a fraction of a second---an outcome that is both gratifying and
+somewhat surprising, given that some of the generated proofs comprise roughly
+three hundred lines of code. We regard this result as compelling evidence that
+the proposed approach is practical.
