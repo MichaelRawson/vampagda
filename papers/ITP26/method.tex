@@ -45,21 +45,18 @@ At this stage we we have a set of definite clauses $\Gamma$, a ground atom $G$, 
 The input set is already in CNF, so \vampire's preprocessing rules do not apply and the proof of $\Gamma, \lnot G \vdash \bot$ will only involve rules of the superposition calculus given above\footnote{this is not quite true, but the details are not important here: more on this in \cref{sec:implementation}}.
 Let us specialise \vampire's superposition calculus to operate on Horn premises:
 \begin{mathpar}
-\inferrule{C \to P \\ P' \wedge D \to \boxed{Q}}{\sigma(C \wedge D \to \boxed{Q})}\quad\textsc{Resolution}
-\and
-\inferrule{P \wedge P' \wedge C \to \boxed{Q}}{\sigma(P \wedge C \to \boxed{Q})}\quad\textsc{Factoring}
-\and
-\inferrule{C \to l = r \\ D[l'] \to \boxed{P}}{\sigma(C \wedge D[r] \to \boxed{P})}\quad\textsc{Sup. Left}
-\and
-\inferrule{C \to l = r \\ D \to P[l']}{\sigma(C \wedge D \to P[r])}\quad\textsc{Sup. Right}
-\and
-\inferrule{s = t \wedge C \to \boxed{P}}{\sigma(C \to \boxed{P})}\quad\textsc{Equality Resolution}
+\inferrule[Resolution]{C \to P \\ P' \wedge D \to \boxed{Q}}{\sigma(C \wedge D \to \boxed{Q})}\and
+\inferrule[Factoring]{P \wedge P' \wedge C \to \boxed{Q}}{\sigma(P \wedge C \to \boxed{Q})}\and
+\inferrule[Equality Resolution]{s = t \wedge C \to \boxed{P}}{\sigma(C \to \boxed{P})}\and
+\inferrule[Superposition Left]{C \to l = r \\ P[l'] \to D \to \boxed{Q}}{\sigma(C \wedge P[r] \wedge D \to \boxed{P})}\and
+\inferrule[Superposition Right]{C \to l = r \\ D \to P[l']}{\sigma(C \wedge D \to P[r])}
 \end{mathpar}
 where $\sigma = \mgu(P, P')$ in \textsc{Resolution} and \textsc{Factoring}, $\mgu(l, l')$ in both \textsc{Superposition} variants, and $\mgu(s, t)$ in \textsc{Equality Resolution}.
 Note how each conclusion is also a Horn clause (Observation 2).
 It is not too hard to see that these rules are constructively valid, but we will show this definitively by giving a translation to Agda.
 Now consider the \fbox{boxed} atoms in the premises of some rules: these atoms could be $\bot$, i.e. when the premise is a goal clause.
 When the boxed atom is \emph{ground} (including, but not limited to, $\bot$), each such rule simply duplicates the boxed atom in the conclusion (Observation 3).
+This is because substitution on ground atoms does nothing.
 \begin{lemma}[agnostic]
 \label{lemma:agnostic}
 For any inference of the Horn superposition calculus with a premise of the form $C \to \bot$, the conclusion is of the form $D \to \bot$.
@@ -68,17 +65,15 @@ Furthermore, a difference instance of the same rule concludes $D \to G$ from $C 
 \begin{proof}
 By case analysis on the rules of the calculus.
 \end{proof}
-
-\cref{lemma:agnostic} permits a very simple local transformation of the proof.
+\cref{lemma:agnostic} permits a very simple transformation of the proof.
 First, replace the root goal clause $G \to \bot$ with the tautology $G \to G$.
 Then, for any inference in the proof that has a goal clause $C \to \bot$ as a premise, replace it with $C \to G$.
 This will produce a conclusion of the form $D \to G$.
 The final empty clause $\to \bot$ in the refutation will be transformed into a clause $\to G$, so we have $\Gamma, (G \to G) \vdash G$, from which we obtain $\Gamma \vdash G$.
 
-\subsubsection{Friedman}
-The above is similar to the technique used by Friedman in 1978~\cite{friedman} to show that any $\Pi^0_2$ sentence that is a theorem of Peano arithmetic is also a theorem of Heyting arithmetic.
+\subsubsection{On Friedman}
+The above is similar to the technique used by Friedman~\cite{friedman} to show that any $\Pi^0_2$ sentence that is a theorem of Peano arithmetic is also a theorem of Heyting arithmetic.
 We follow Selinger's presentation~\cite{selinger}.
-
 Friedman defines the $A$-translation of a formula $F$ to be the result of replacing any atomic formula $B$ within $F$ (including $\bot$) with $B \vee A$, provided no free variable of $A$ is bound in $F$: this is shown to preserve validity in Heyting arithmetic.
 $\Pi^0_2$ sentences can be reduced to the form $\exists y.~f(x, y) = 0$ for some primitive recursive $f$: let us call this $\phi$.
 The $A$-translation of $\phi$ is $\exists y.~(f(x, y) = 0 \vee A)$, which is equivalent to $\phi \vee A$.
@@ -86,15 +81,51 @@ Friedman first shows that if $\pa \phi$, then $\ha (\phi \to \bot) \to \bot$.
 Then, with $A = \phi$, $A$-translation yields
 $$\ha ((\phi \vee \phi) \to \phi) \to \phi$$
 and hence $\ha \phi$.
-Selinger states that as long as a theory like Heyting arithmetic can prove its axioms in both doubly-negated form and $A$-translated, Friedman's argument will work.
-\todo[inline]{But then what? What's our theory?}
+Selinger states that as long as a theory can prove its own axioms in both double-negated and $A$-translated forms, Friedman's argument will work.
+Our theory is not Heyting arithmetic, but the user-provided axioms.
+However, since for any Horn premise we can prove the double-negated form and the $A$-translation, we know that a proof of $(G \to \bot) \to \bot$ can be transformed into a proof of $G$.
+The approach we employ is not precisely the same as Friedman's, but we could certainly say it rhymes.
 
 \subsection{Translating the Proof to Agda}
 \label{sec:vampire-to-agda}
 We now need to translate any inference of the above Horn superposition calculus into an Agda proof term.
-This is neither difficult nor novel: a very similar translation is given in a slightly different context by Burel~\cite{burel}.
+This is neither difficult nor novel: a very similar translation is given in a slightly different context by Burel~\cite{burel},
+although we do not have a doubly-negated representation.
+However, we sketch the scheme here in order to give the main idea.
+For the sake of clarity we present a ground calculus and leave it to the reader to insert the appropriate introduction and instantiation of variables.
+Written to correspond with the Horn inference rules above:
+\begin{mathpar}
+\inferrule[Resolution]
+{t_1 : C \to P \\ t_2 : P \to D \to Q}
+{\left(\lambda cd.~t_2~\left(t_1~x~c\right)~d\right) : C \to D \to Q}\and
+\inferrule[Factoring]{t : P \to P \to C \to Q}
+{\left(\lambda pc.~t~p~p~c\right) : P \to C \to Q}\and
+\inferrule[Equality Factoring]{t : s = s \to C \to P}
+{\left(\lambda c.~t~\mathrm{refl}~c\right) : C \to P}\and
+\inferrule[Superposition Right]
+{t_1 : C \to l = r \\ t_2 : D \to P[l]}
+{\left(\lambda cd.~\mathrm{rw}~\left(t_1~c\right)~\left(t_2~d\right)\right): C \to D \to P[r]}\and
+\inferrule[Superposition Left]
+{t_1 : C \to l = r \\ t_2 : P[l] \to D \to Q}
+{\left(\lambda cpd.~t_2~\left(\mathrm{rw}~(\mathrm{sym}~(t_1~c))~p\right)~d\right): C \to P[r] \to D \to Q}
+\end{mathpar}
+where $\mathrm{rw} : l = r \to P[l] \to P[r]$ is an appropriate Agda ``rewrite'' term for any $P$, $l$ and $r$, and $\mathrm{sym} : l = r \to r = l$ is the lemma showing symmetry of equality.
 
-\subsection{Example}
-\todo[inline]{Small example: Socrates is mortal?} 
+\subsubsection{Implementation via Prolog}
+Producing precise proof terms from ATP proofs is usually done by either modifying the ATP to output them directly~\cite{vampukti}, or by invoking a different, certificate-producing, ATP on each proof step, producing a certificate for that step~\cite{gdv}.
+Neither option was attractive for us.
+Modifying \vampire is a great deal of work, causing a (small but present) performance hit and producing a maintenance burden.
+Invoking a certifying ATP on proof steps is also considerable integration work, and occasionally the certifying ATP times out in hard-to-predict ways.
 
+Instead, we take advantage of the fact that \vampire produces standard TSTP~\cite{tstp} proofs, which are valid Prolog~\cite{iso-prolog} files with some special operators defined.
+We implement the TSTP-Agda translation with a Prolog script.
+The script first reads the proof into an internal database using \texttt{read/1}, recording the name (e.g. \texttt{superposition}) of inferences and their premises.
+At this stage, we ensure that clauses are Horn and replace any $C \to \bot$ with $C \to G$, as above.
+Then, for each step in the proof, the Prolog script performs backtracking \emph{search} for a valid e.g. superposition step that produces the correct conclusion given the premises, building an Agda proof term as it goes.
+On success, the proof term is complete.
 
+\textbf{We highly recommend this method for similar tasks}.
+Many aspects which are painful with other methods, such as variable renaming, are non-problems here as Prolog already has the correct semantics.
+Backtracking search for valid inferences can be implemented concisely and declaratively: the entire Prolog script, including loading, reconstruction, printing, and several extensions, is achieved in only 500 lines of inexpert code.
+In principle this search could result in combinatorial blowup, but this does not seem to be a problem in practice and was not seen during testing on the entire supported fragment of the TPTP~\cite{tptp} benchmark set.
+We think this improved behaviour is because the Prolog script \emph{knows it is looking for a single inference}, whereas an external ATP does not.
