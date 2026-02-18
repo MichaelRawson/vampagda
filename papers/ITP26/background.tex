@@ -30,7 +30,7 @@ Most general unifiers can be computed with a \emph{unification algorithm}.
 It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic or inductively-defined data) and for higher-order logic, but we use only the first-order core here.
 We chose \vampire because one author was familiar with its behaviour, but we expect that this work could be succesfully transplanted on to another ATP system that uses a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
 Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
-\vampire also has potential for further extensions (\cref{sec:limitations-extensions}), further improving both its ability to prove theorems and handle Agda proof goals.
+\vampire also has potential for further extensions (\cref{sec:discussion}), further improving both its ability to prove theorems and handle Agda proof goals.
 Given the audience, at this point we would like to make a few clarifications about \vampire:
 \begin{description}
 	\item[Fully automatic.] \vampire is a completely automatic push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.
@@ -48,7 +48,7 @@ These formulae are then preprocessed into \emph{clause normal form} (CNF), a set
 \emph{Search} now begins: \vampire applies the inference rules of its calculus to derive more and more consequences of the clauses, working fairly so that a proof --- if it exists --- will eventually be found.
 When \vampire derives the empty clause (falsum), it has proved that the original conjecture is a theorem of the input axioms.
 \todo[inline]{(For Michael): Wouldn't it be better to say that when falsum is descovered then the refutation of the negated theorem is proven, which classically is the same as proving theorem, so that this point could be picked up later?}
-\vampire implements the \emph{superposition} calculus~\cite{handbook}, a complete calculus for classical first-order logic with special treatment for the equality predicate.
+\vampire implements the \emph{superposition} calculus~\cite{paramodulation}, a complete calculus for classical first-order logic with special treatment for the equality predicate.
 For the sake of efficiency the calculus has many restrictions on rules, but for our purposes this can be ignored.
 The relevant inference rules are as follows:
 \begin{mathpar}
