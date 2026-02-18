@@ -32,25 +32,24 @@
 \AgdaKeyword{where}\<%
 \end{code}
 
-\section{\label{sec:running}Running Example}
+\section{\label{sec:running}Case Study}
 
 To illustrate the practicality of the proposed Agda–Vampire integration 
 we present a running example drawn from a real‑world formalisation effort.
 The problem was selected because of:
-\begin{itemize}
-  \item practical relevance --- it arose during one of our own formalisation
+\begin{description}
+  \item[practical relevance] --- it arose during one of our own formalisation
     projects;
-  \item non‑triviality --- the built‑in proof search was unable to discharge
+  \item[non‑triviality] --- the built‑in proof search was unable to discharge
     neither of the goal, and a seasoned Agda developer required roughly two days
     to complete the proof (available in supplementary materials as
     \texttt{ICplx.agda});
-  \item structure amenable to automation --- the difficulty lies primarily in
+  \item[structure amenable to automation] --- the difficulty lies primarily in
     mechanically assembling the constituent lemmas, whereas the underlying
     mathematical insight is comparatively straightforward.  Consequently, the
     primary aim is not to discover novel proof structure but to automate the
     tedious goal‑discharge phase.
-\end{itemize}
-
+\end{description}
 When formalising Fast Fourier Transform (FFT) algorithms and proving their
 correctness, we wish to abstract away from the classical presentation that
 relies on complex numbers.  Instead we aim to generalise the algorithm to any
@@ -254,7 +253,7 @@ $n=0$.
 The right-hand side records the algebraic laws required for \AF{𝔽} to
 constitute a commutative ring.  These names used in types are defined
 in Agda's standard library and expand to the expected formulations.
-For instnace \AF{Commutative} \AF{\_+ᶠ\_} expands to: ∀ \AB{x} \AB{y} →
+For instance \AF{Commutative} \AF{\_+ᶠ\_} expands to: ∀ \AB{x} \AB{y} →
 \AB{x} \AF{+ᶠ} \AB{y} \AF{≡} \AB{y} \AF{+ᶠ} \AB{x}.
 
 We now postulate the properties of \AF{-ωᶠ} that stem from the algebra
@@ -332,11 +331,11 @@ constitute the logical backbone of the subsequent development.
 
 Next, on the left we introduce an axiomatic theory of the real numbers.  The signature
 includes the usual arithmetic operations, a primitive embedding of natural
-numbers \AF{ι}, a unary minus, an multiplicative "inverse" operation \AF{inv}
+numbers \AF{ι}, a unary minus, an multiplicative ``inverse'' operation \AF{inv}
 which should be thought of as $\AF{inv}\ x = 1/(1 + x)$, and the elementary
 trigonometric functions \AF{sin} and \AF{cos}.  In the middle we we define derived
 operations: binary subtraction through unary minus, ``division'' through \AF{inv}
-and the notions of zero and one through \AF{ι}.  After that we deine properties of
+and the notions of zero and one through \AF{ι}.  After that we define properties of
 injection \AF{ι}. On the right we require reals to be a commutative ring.
 \begin{code}[hide]%
 \>[0]\AgdaKeyword{postulate}\<%
@@ -738,7 +737,7 @@ Having prepared the real and trigonometric infrastructure, we implement complex
 numbers as ordered pairs of reals and define the usual arithmetic operations.
 Complex exponentiation is defined via the Euler formula, and roots of unity
 are obtained by applying this function to the appropriate angle.  Note that
-our "division" by $n$ aligns with the desired definition of
+our ``division'' by $n$ aligns with the desired definition of
 \AF{-ω} which expects the first argument to be non-zero.
 \begin{mathpar}
 \codeblock{\begin{code}%

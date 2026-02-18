@@ -18,7 +18,7 @@ On the other hand, type-theoretic systems often make no such distinction: there 
 Our task here is to reconcile the type system of Agda and the logic of \vampire: we will now describe both, after introducing some notation.
 
 \subsection{Horn Logic and Notation}
-We will make use of the Horn fragment~\cite{horn} of first-order logic, which we now briefly recall.
+We will make use of the Horn fragment of first-order logic, which we now briefly recall.
 An \emph{atom} $P(t_1, \ldots, t_n)$ is a predicate $P$ applied to terms $t_i$, and a \emph{literal} $L$ is either an atom $A$ or its negation $\lnot A$.
 Equations $s = t$ are merely a special atom with two arguments.
 A first-order \emph{clause} is a universally-quantified disjunction of literals, from which we will usually elide the quantifiers.
