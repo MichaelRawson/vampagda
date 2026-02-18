@@ -33,8 +33,19 @@ The classical aspects of \vampire are confined to the normal form translation (w
 Overall, this means that an Agda hole $G$ in context $\Gamma$ can be translated into an input that \vampire can attempt (\cref{sec:agda-to-vampire}), and the resulting proof can be transformed (\cref{sec:proof-transform}) into a constructive proof of $\Gamma \vdash G$ as Agda terms (\cref{sec:vampire-to-agda}), automatically filling the hole.
 We will now be precise about the details of this round-trip.
 
-
 \input{latex/agda-to-vampire}
+\subsection{Invoking \vampire}
+We now have an SMT-LIB file that \vampire can attempt.
+\vampire, like most ATPs, works best if allowed to run a \emph{portfolio}, trying many different \emph{strategies} until one succeeds.
+A strategy, despite the gradiose name, is simply a collection of options for \vampire.
+The idea is that a single strategy is likely to find a proof quickly or not at all, so if a strategy is not working it is better to start afresh with a new strategy than continue to try hard for a long time.
+We found that the pre-baked CASC~\cite{casc} portfoio was highly effective on the unseen problems generated from Agda, which we note in passing lends credence to the idea that the portfolio was adequately regularised during construction~\cite{spider-regularisation}.
+Portfolio modes also allow making full use of available parallelism by running multiple strategies simultaneously.
+
+However, running the CASC portfolio also exposes us to the full range of possible \vampire inferences, some of which can very surprising.
+We were able to handle almost all of these, but we do disable a few of \vampire's more flamboyant options for the prototype: the final command line was \verb|--mode casc| \verb|--cores 0| \verb|--forced_options| \verb|av=off:ins=0:gsp=off:gs=off:tha=off:ep=off:gtg=off| \verb|<problem>|.
+Some will likely prove difficult to handle fully in this context, including those which escape the Horn fragment, introduce new symbols without an obvious definition, or perform a reduction to SAT~\cite{uses-of-sat}.
+
 \iffalse
 1. ! [X0 : vec] : plus(ze,X0) = X0 [input(assumption)]
 2. ! [X0 : vec] : ze = plus(neg(X0),X0) [input(assumption)]
@@ -60,6 +71,7 @@ We will now be precise about the details of this round-trip.
 93. false [subsumption resolution 88,12]
 \fi
 
+\vampire delivers the following proof for the SMT-LIB input above (lightly edited from the raw output):
 \begin{enumerate}
 	\item $\forall x.~0 + x = x$ (\texttt{neutl})
 	\item $\forall x.~0 = -x + x$ (\texttt{negl})
@@ -115,7 +127,7 @@ In the example above, step 5 is translated to $0 = u \to 0 = u$ and step 15 beco
 This is a simple case, but in general $\bot$ may be woven through a proof.
 
 \subsubsection{On Friedman}
-The above is similar to the technique used by Friedman~\cite{friedman} to show that any $\Pi^0_2$ sentence that is a theorem of Peano arithmetic is also a theorem of Heyting arithmetic.
+This trick is similar to the technique used by Friedman~\cite{friedman} to show that any $\Pi^0_2$ sentence that is a theorem of Peano arithmetic is also a theorem of Heyting arithmetic.
 We follow Selinger's presentation~\cite{selinger}.
 Friedman defines the $A$-translation of a formula $F$ to be the result of replacing any atomic formula $B$ within $F$ (including $\bot$) with $B \vee A$, provided no free variable of $A$ is bound in $F$: this is shown to preserve validity in Heyting arithmetic.
 $\Pi^0_2$ sentences can be reduced to the form $\exists y.~f(x, y) = 0$ for some primitive recursive $f$: let us call this $\phi$.

@@ -153,7 +153,7 @@ Evaluating \AF{ze‑uniq‑v} yields the following SMT-LIB\footnote{\texttt{asse
 \end{Verbatim}
 The required proof is non‑trivial and is not discovered by Agda's built‑in
 automatic proof search.
-\vampire, however, finds a correct proof instantly:
+\vampire, however, finds a correct proof instantly.
 
 \begin{code}[hide]
 ze-uniq u v e = vampagda-f93 where
