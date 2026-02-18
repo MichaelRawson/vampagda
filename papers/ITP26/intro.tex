@@ -1,55 +1,68 @@
 \section{\label{sec:intro}Introduction}
 
-Dependently‑typed proof assistants such as Lean, Agda or Rocq constitute
-powerful systems that can be employed both for correct‑by‑construction
-programming and for formal theorem proving. Thanks to Curry-Howard
-correspondence, correctness invariants in the former setting---or theorems in the
-latter---are expressed as types, and their validity is guaranteed once the
-respective specification type‑checks.
+Dependently typed proof assistants such as Lean, Agda and Rocq are powerful
+environments for correct‑by‑construction programming and formal theorem
+proving. Thanks to the Curry–Howard correspondence, program invariants or
+theorems are expressed as types, and correctness follows once the corresponding
+specification type‑checks.
 
-On the one hand, this eliminates reliance on untrusted components such as
-SAT/SMT solvers; on the other hand, it places a substantial burden on the
-developer, who is frequently required to discharge non‑trivial proof
-obligations. Such obligations often become a labour‑intensive endeavour,
-particularly when the proofs involve little mathematical substance---for
-instance, showing that two constructions within a certian encoding are equal or
-share some property---whcih is evident to a trained mathematician or
-programmer. Consequently, the automation of these proofs is of significant
-importance.
+This approach removes dependence on untrusted components such as
+SAT/SMT solvers, but it also places a substantial burden on the developer:
+non‑trivial proof obligations frequently arise and must be discharged. In
+practice many of these obligations are routine rather than mathematically deep
+--- for example, proving that two constructions in a particular encoding are
+isomorphic or share a simple property --- yet they are nevertheless
+labour‑intensive. Consequently, effective proof automation is essential for the
+practical adoption of dependently typed systems.
 
-Although proof automation in ITPs is a
-longstanding research problem, a universally satisfactory solution has yet to
-emerge. Most proof assistants provide tactic languages that enable a degree of
-automation, yet devising efficient proof‑search strategies for a given theory
-remains far from trivial. Naive brute‑force approaches succeed only in
-simple cases before becoming impractically expensive in terms of
-algorithmic complexity. More sophisticated methods lead us into the realm of
-Automatic Theorem Provers (ATPs).
+Proof automation in interactive theorem provers (ITPs) is a longstanding and
+difficult research problem. Most proof assistants provide tactic languages to
+automate some work, but designing efficient proof‑search strategies for a given
+theory remains hard. Naive brute‑force search succeeds only in the simplest
+cases; more capable methods lead naturally to Automatic Theorem Provers (ATPs).
+At that juncture an ITP faces a choice: rely on external ATPs (which raises
+compatibility and trust issues), re‑implement ATP‑style procedures inside the
+ITP (a costly engineering endeavour), or adopt a combination of both.
 
-Interactive theorem provers such as Isabelle have incorporated advanced
-techniques, including the integration of ATPs, SMT solvers, decision procedures
-and counterexample generators. Proofs produced by these external tools are
-subsequently reconstructed within the prover so that they can be trusted.
-However, all of the aforementioned technology is grounded in classical logic,
-relying on principles such as the law of excluded middle; consequently, it is
-not universally applicable to dependently‑typed systems that are based on
-constructive logic.
+Some systems have taken the external‑tool route: Isabelle, for example,
+integrates ATPs, SMT solvers and counterexample generators, and then
+reconstructs their proofs inside the prover so that they can be trusted.
+However, much of that technology is based on classical logic (for instance the
+law of excluded middle) and thus does not transfer immediately to
+constructive, dependently typed systems. Tools such as CoqHammer have made
+impressive progress in bridging this gap, but they require deep integration
+with the host prover and substantial machinery to reconcile classical ATP
+proofs with the constructive calculus of inductive constructions --- essentially
+ATP proofs serve mainly as guidance for producing the final constructive
+proof.
 
-In spite of the absence of a universal solution, this paper seeks to identify a
-useful fragment that enables the integration of existing ATPs with
-dependently‑typed theorem provers and demonstrate that it is practical. To
-ground our investigation, we integrate Agda, which is based on Martin‑Löf type
-theory, with Vampire, which is among the leading ATPs in the CADE competitions.
+In this paper we pursue a deliberately lightweight variant of the external‑tool
+approach. We identify a useful fragment of a dependently typed language that
+can be translated straightforwardly to an ATP, and we concentrate our
+engineering effort on a concise, verifiable pipeline for round‑trip
+translation: (i) translate a goal and the necessary lemmas into the ATP;
+(ii) invoke the ATP to search for a proof; (iii) reconstruct the ATP proof as an
+ITP proof term; (iv) typecheck the reconstructed term. By confining the
+translation to a well‑chosen fragment, we avoid intrusive changes to either
+system while still enabling substantial automation.
 
-Our integration pipeline proceeds as follows. First, we employ Agda's
-reflection facilities to extract the statement of the target theorem together
-with the lemmas currently available in the environment, translating these
-artefacts into Vampire's input language. Next, Vampire attempts to find a
-proof; any proof discovered is then reconstructed back into Agda, where it can
-be certified internally. Finally, we demonstrate the practicality of this
-approach by automatically proving properties concerning roots of unity in the
-complex number field --- a task that previously required an Agda specialist
-approximately two full days to complete.
+Concretely, we integrate Agda --- based on Martin‑Löf type theory --- with
+Vampire, one of the leading ATPs, multi‑time winner of CADE competition. We use
+Agda's reflection facilities to extract the current goal and environment and to
+emit Vampire problems. This reflection‑based technique does not require any
+changes to Agda. Vampire's output, when successful, is translated back into
+Agda using a compact reconstruction engine implemented in Prolog: Prolog's
+native search facilities map naturally to the reconstruction task. The
+resulting proof term is then certified by Agda's typechecker.
 
+A central claim of this work is that such lightweight integration --- leveraging
+each tool for what it already does best --- demands minimal implementation
+effort and maintenance compared with deep, invasive integration. Our prototype
+implementation already demonstrates practicality: we used it to discharge
+properties of a representation of the complex field with roots of unity that
+arose in a real research project. What previously required an Agda specialist
+around two full days was produced automatically by our pipeline.
 
-
+The remainder of the paper describes the translated fragment, the translation
+and reconstruction algorithms, implementation details, and an application to
+the running example.
