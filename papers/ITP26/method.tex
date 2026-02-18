@@ -22,6 +22,7 @@ Furthermore, \vampire's Horn proofs remain valid if goal clauses $C \to \bot$ ar
 \noindent
 This allows us to transform the proof mechanically, replacing any Horn clause of the form $C \to \bot$ with $C \to G$.
 The result is a classical proof showing $\Gamma, (G \to G) \vdash G$, but $G \to G$ is trivial and we obtain $\Gamma \vdash G$ immediately.
+\todo[inline]{(For Michael): Isn't result here $\Gamma, (C \to G) \vdash G$ and then you chose $G = C$?  Or maybe can you say that you just replace $\bot$ with $G$, or this is too cheeky?}
 But we still require a constructive proof.
 \begin{tcolorbox}
 \textbf{Observation.}
@@ -35,6 +36,7 @@ We will now be precise about the details of this round-trip.
 
 \input{latex/agda-to-vampire}
 \subsection{Invoking \vampire}
+\todo[inline]{(For Michael): SMT-LIB comes out of nowhere, maybe we can define it somewhere earlier and reference to it?}
 We now have an SMT-LIB file that \vampire can attempt.
 \vampire, like most ATPs, works best if allowed to run a \emph{portfolio}, trying many different \emph{strategies} until one succeeds.
 A strategy, despite the gradiose name, is simply a collection of options for \vampire.
@@ -89,6 +91,10 @@ Some will likely prove difficult to handle fully in this context, including thos
 	\item $0 = u$ (superposition 13, 11)
 	\item $\bot$ (resolution 14, 5)
 \end{enumerate}
+\todo[inline]{(For Michael): Mention that equations in the goals are given up to
+symmetry, as it is not obvious, and I had to convince myself that 12 is indeed derivable
+from 2,10.  Then you probably want to pick up on this point when you describe
+translation steps, as this used to be a problem that you eventually resolved.}
 Note that the proof ends in $\bot$, and requires the negated goal as a premise.
 
 \subsection{Transforming the Proof}
@@ -194,7 +200,9 @@ However, this does not always hold in Agda as the domain of $x$ may have \emph{n
 When this situation occurs, the Prolog script looks around for bound variables or constants of the appropriate sort to show that the domain is inhabited.
 In the rare event that this still fails, a hole is left for the user to fill.
 
+
 \vampire also has more inferences than we admitted earlier: at the time of writing it has around 200 (!).
+\todo[inline]{(For Michael): I think you should mention this fact about 200 (!) much earlier, when you introduce the calculus, saying that we have plenty of rules that we eventually want to support, but the basic ones are just these 4, and then maybe say how many rules you support in prolog script (in case the number is $> 4$.}
 This was not a concern in practice: many relate to logical features (such as arithmetic) outside of the fragment we consider here; some relate to translation into clause normal form, unnecessary here; some are special cases of the core calculus and can be dealt with as such; and we must only handle the last few, which turn out to be straightforward.
 \vampire likes to introduce and eliminate definitions for terms as it sees fit, and we must go along with it.
 Introducing definitions is easy, for they simply become local Agda definitions.

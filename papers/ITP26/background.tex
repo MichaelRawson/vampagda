@@ -47,6 +47,7 @@ These formulae are then preprocessed into \emph{clause normal form} (CNF), a set
 % Associativity and commutativity of $\vee$ is considered implicit.
 \emph{Search} now begins: \vampire applies the inference rules of its calculus to derive more and more consequences of the clauses, working fairly so that a proof --- if it exists --- will eventually be found.
 When \vampire derives the empty clause (falsum), it has proved that the original conjecture is a theorem of the input axioms.
+\todo[inline]{(For Michael): Wouldn't it be better to say that when falsum is descovered then the refutation of the negated theorem is proven, which classically is the same as proving theorem, so that this point could be picked up later?}
 \vampire implements the \emph{superposition} calculus~\cite{handbook}, a complete calculus for classical first-order logic with special treatment for the equality predicate.
 For the sake of efficiency the calculus has many restrictions on rules, but for our purposes this can be ignored.
 The relevant inference rules are as follows:

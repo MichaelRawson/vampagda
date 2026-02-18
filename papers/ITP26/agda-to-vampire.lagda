@@ -30,6 +30,8 @@ this modular approach facilitates experimentation with new features.
 
 
 \paragraph*{Reflection}
+\todo[inline]{(For Artem): Explain that these are based on reflections that
+traverse the internal representaiton of Agda terms}
 We provide a collection of macros that accept the name of an Agda definition
 and emit a \vampire‑compatible representation.  In particular:
 \begin{itemize}
@@ -58,6 +60,7 @@ module Ex where
                                  --            (= (add (su x) y) (su (add x y))))
                                  --  :named add-clause-2))
 \end{code}
+\todo[inline]{(For Artem): Explain the :named bit}
 Stated theorems (\eg{} some facts about natural numbers) can be turned
 into an axiom using the \AM{kthm} macro; this simply translates the type into an assertion.
 Note that we do not verify the existence of a proof --- we only inspect the type.
