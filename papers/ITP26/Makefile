@@ -2,7 +2,6 @@ SRC := ITP26.tex \
 			 intro.tex \
 			 background.tex \
 			 method.tex \
-			 implementation.tex \
 			 discussion.tex \
 			 related.tex \
 			 conclusions.tex \
