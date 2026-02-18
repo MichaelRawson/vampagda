@@ -93,7 +93,7 @@ This is neither difficult nor novel: a very similar translation is given in a sl
 although we do not have a doubly-negated representation.
 However, we sketch the scheme here in order to give the main idea.
 For the sake of clarity we present a ground calculus and leave it to the reader to insert the appropriate introduction and instantiation of variables.
-Written to correspond with the Horn inference rules above:
+Corresponding with the Horn inference rules above:
 \begin{mathpar}
 \inferrule[Resolution]
 {t_1 : C \to P \\ t_2 : P \to D \to Q}
@@ -109,7 +109,7 @@ Written to correspond with the Horn inference rules above:
 {t_1 : C \to l = r \\ t_2 : P[l] \to D \to Q}
 {\left(\lambda cpd.~t_2~\left(\mathrm{rw}~(\mathrm{sym}~(t_1~c))~p\right)~d\right): C \to P[r] \to D \to Q}
 \end{mathpar}
-where $\mathrm{rw} : l = r \to P[l] \to P[r]$ is an appropriate Agda ``rewrite'' term for any $P$, $l$ and $r$, and $\mathrm{sym} : l = r \to r = l$ is the lemma showing symmetry of equality.
+where $\mathrm{rw} : l = r \to P[l] \to P[r]$ is an appropriate Agda ``rewrite'' term for any $P$, $l$ and $r$, and $\mathrm{sym} : l = r \to r = l$ is a lemma showing symmetry of equality.
 
 \subsubsection{Implementation via Prolog}
 Producing precise proof terms from ATP proofs is usually done by either modifying the ATP to output them directly~\cite{vampukti}, or by invoking a different, certificate-producing, ATP on each proof step, producing a certificate for that step~\cite{gdv}.
@@ -126,6 +126,22 @@ On success, the proof term is complete.
 
 \textbf{We highly recommend this method for similar tasks}.
 Many aspects which are painful with other methods, such as variable renaming, are non-problems here as Prolog already has the correct semantics.
-Backtracking search for valid inferences can be implemented concisely and declaratively: the entire Prolog script, including loading, reconstruction, printing, and several extensions, is achieved in only 500 lines of inexpert code.
+Backtracking search for valid inferences can be implemented concisely and declaratively: the entire Prolog script, including loading, reconstruction, printing, and several extensions, is achieved in less than 500 lines of inexpert code.
 In principle this search could result in combinatorial blowup, but this does not seem to be a problem in practice and was not seen during testing on the entire supported fragment of the TPTP~\cite{tptp} benchmark set.
 We think this improved behaviour is because the Prolog script \emph{knows it is looking for a single inference}, whereas an external ATP does not.
+
+\subsubsection{Edge Cases and Other Inferences}
+There is one final mismatch between \vampire's logic and Agda's: empty domains.
+In classical first-order logic, all domains are considered implicitly non-empty:
+$$\forall x.~P(x),~\forall x.~(P(x) \implies Q) \vdash Q$$
+However, this does not always hold in Agda as the domain of $x$ may have \emph{no} inhabitants.
+When this situation occurs, the Prolog script looks around for bound variables or constants of the appropriate sort to show that the domain is inhabited.
+In the rare event that this still fails, a hole is left for the user to fill.
+
+\vampire also has more inferences than we admitted earlier: at the time of writing it has around 200 (!).
+This was not a concern in practice: many relate to logical features (such as arithmetic) outside of the fragment we consider here; some relate to translation into clause normal form, unnecessary here; some are special cases of the core calculus and can be dealt with as such; and we must only handle the last few, which turn out to be straightforward.
+\vampire likes to introduce and eliminate definitions for terms as it sees fit, and we must go along with it.
+Introducing definitions is easy, for they simply become local Agda definitions.
+Eliminating definitions is more involved but is essentially aggressive equational reasoning of the same flavour as the superposition rule.
+\vampire also knows about the properties of inductively-defined datatypes, and will e.g. deduce $x = y$ and $l = k$ from $x :: l = y :: k$.
+This kind of reasoning turns out to be mechanical and easy to translate.
