@@ -1,9 +1,59 @@
 % TODO(artem) whoever going to get here first, split it into 
 %             appropriate files, or merge it in a single section.
-\section{Discussion}
+\section{Discussion and Future work}
 \todo[inline]{What is desired from automatically-generated Agda proofs? Explicit proof steps versus Agda niceties.}
 
-\section{Limitations and Extensions}
-\label{sec:limitations-extensions}
-\todo[inline]{Future work TBD}
+\todo[inline]{These are very raw thoughts that should help to structure
+this section.}
+
+\begin{itemize}
+\item Big step: we want to support a larger fragment, and there
+seem to be a way to do this.  If we know how to support data types
+with parameters, this means that we can translate indexed data types
+into parametrised data types with the use of propositional equality
+(Conor's descriptions or indexed containers), for proof-relevant stuff
+$(x : Nat)$ we want to synthesize a goal $\exists (x : Nat). \top$,
+which means that we should support anything that is first-order and
+does not use large eliminators (?).  We know that this is partially
+possible because of the CoqHammer work and their translation.
+
+\item Smaller step: we want to support inductive proofs.  Translation
+to \vampire works already, but translation back is not supported yet,
+as the treatment of induction is non-trivial\todo{Michael can tell
+how exactly non-trivial}
+
+\item Tighter automation (small): we would like to automate manual call
+to vampire and manual copying out of the generated proof.  We know
+that the reflection machinery contains execTC  to call external
+commands and checkFromStringTC to parse the input, so this should
+be possible.  We could also consider even tighter integration by
+redoing this work as an Agda plugin, so that we would have easier
+access to internals.
+
+\item Small: a number of technical issues when supporting records
+and parametrised modules, which is a little non-trivial.  Then we
+ran into a problem with names in reflection and filed a bug in Agda
+(whcih we don't give for anonymity reasons).
+
+\item Big: prettifier for the generated proofs.  Currently proofs
+come out as a bunch of functions many of which have very little meaning,
+\eg{} they repeat definitions or have trivial bodies such as refl.
+We already do some simplification of the proofs when generating them;
+we could also consider defining a heuristics for defining which
+of the steps do we inline.  Extreme cases: do nothing; inline everything.
+Ideal case: a smart choice that delivers a proof that a human
+would write.  Question: if we are dealing with propositional equality,
+proof normalisation relies on the facts that (sym (sym x) = x), etc.
+When we are going to support other relations, maybe we should
+consider a separate set of axioms for proof normalisation/beautification?
+
+\item Big: We can support more dependently-typed proof assistants,
+\eg{} Lean and Idris as both have reflection capabilities, and
+are close in underlying type theory.  If we learn how to extract
+their terms into \vampire-friendly form, we can reuse proof-conversion
+and replace agda code generator with a different code generator.
+Both of these tasks are straight-forward, as the most difficult
+part is to translate the vampire proof into constructive form.
+
+\end{itemize}
 
