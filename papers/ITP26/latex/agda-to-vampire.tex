@@ -38,14 +38,15 @@
 The translation of Agda formulae proceeds in three conceptual stages:
 (i) reflecting the user‑defined definitions;
 (ii) checking that these definitions lie within the supported language fragment; and
-(iii) converting the reflected terms to the input language of \vampire.
-Unlike the strict fragment characterisation employed in~\cite{struth-agda-atp},
+(iii) converting the reflected terms to an input language \vampire supports.
+We chose SMT-LIB~\cite{smtlib} as it can express datatypes.
+Unlike the strict fragment characterisation employed by Foster and Struth~\cite{struth-agda-atp},
 we prioritise ease of use.  Consequently we rely on Agda's reflection
 facilities rather than on labour‑intensive manual encodings.  This apparent
 laxity is justified as the overall process of finding a valid proof may
 fail.  There is no guarantee that the
 back‑end ATP will discover a proof; even if a proof is found, the
-translated proof may be unsound, whcih is why the imported proof must be
+translated proof may be unsound, which is why the imported proof must be
 type‑checked, which may itself fail.  Moreover, as our integration evolves,
 this modular approach facilitates experimentation with new features.
 
@@ -55,16 +56,16 @@ this modular approach facilitates experimentation with new features.
 traverse the internal representaiton of Agda terms}
 We provide a collection of macros that accept the name of an Agda definition
 and emit a \vampire‑compatible representation.  In particular:
-\begin{itemize}
-\item \AM{kty} declares a new sort to \vampire.
-\item \AM{kdata} translates an inductive algebraic
+\begin{description}
+\item[\AM{kty}] declares a new sort to \vampire.
+\item[\AM{kdata}] translates an inductive algebraic
 data type (without parameters or indices) into a built‑in datatype declaration,
 handling constructors and ensuring well‑foundedness, thereby enabling inductive reasoning.
-\item \AM{kfun} converts functions given by pattern‑matching equations
+\item[\AM{kfun}] converts functions given by pattern‑matching equations
 into a function symbol with the appropriate type signature, together with
 clauses that become axioms.
-\end{itemize}
-As an illustration, consider addition on Peano‑encoded natural numbers:
+\end{description}
+To illustrate, consider addition on Peano‑encoded natural numbers:
 \begin{code}[hide]%
 \>[0]\AgdaKeyword{module}\AgdaSpace{}%
 \AgdaModule{\AgdaUnderscore{}}\AgdaSpace{}%
@@ -153,29 +154,29 @@ The macros above impose several constraints on the shape of the supplied
 datatypes and functions.  If these constraints are violated, the translation
 aborts with an error. Specifically:
 \begin{itemize}
-\item For inductively defined datatypes we require parameters
+\item For inductively defined datatypes, parameters
 or indices are not permitted.  Although \vampire offers limited support for
 parametrised types such as polymorphic lists, we currently do not
 handle them.
 \item For functions we demand arguments of simple, non‑dependent types, thereby
-precluding the construction of dependent $\Pi$‑types.
+precluding the construction of dependent $\Pi$‑types\todo{you'll get a $\Pi$-type though, right? Just not a really weird one.}.
 \item For theorems we enforce that the overall type resides in the Horn
 fragment.  Consequently, the type may contain a mixture of named arguments of
 simple datatypes and propositional components that reference variables of
 simple types, while the right‑hand side must be a proposition.  At present the
-only supported proposition is propositional equality, which implicitly means
-that we assume UIP in Agda.
+only supported proposition is propositional equality\footnote{although there is no theoretical difficulty in supporting other relations}, which implicitly means
+that we assume UIP\todo{what's UIP?} in Agda.
 \item Goals, like theorems, must be in Horn form.  During translation we
 convert all premises of the goal into named constants and negate the right‑hand
-side using \emph{assert‑not}.
+side using \texttt{assert‑not}\footnote{\texttt{(assert-not F)} is a Vampiric extension with the same semantics as \texttt{(assert (not F))}, but with the additional effect of marking \texttt{F} as a goal for \vampire's internal heuristics}.
 \end{itemize}
 
 
-\paragraph*{Translation} 
-The macros generate a compact S‑expression‑like abstract syntax tree, which is
+\paragraph*{Translation}
+The macros generate a compact S‑expression‑like\todo{SMT-LIB?} abstract syntax tree, which is
 subsequently rendered as a string.  This string is fed to \vampire; the
 resulting proof is processed by the proof‑converter described in
-Section~\ref{sec:implementation} and finally emitted as Agda code.
+Section~\ref{sec:vampire-to-agda} and finally emitted as Agda code.
 
 \paragraph*{Example}
 To demonstrate the workflow, we consider a rudimentary theory of vector spaces
@@ -287,7 +288,7 @@ To obtain the goal we first extract the type \AF{V}, the types of the
 functions \AF{\_+\_}, \AF{-\_} and the constant \AF{ze} (treated as a nullary
 function).  We then supply the three axioms and finally specify the goal to be
 proved.  As can be seen, only the names of the definitions need to be provided;
-the conversion rest is performed automatically by the reflection machinery:
+the rest of the conversion is performed automatically by the reflection machinery:
 \begin{code}%
 \>[0]\AgdaFunction{ze-uniq-v}\AgdaSpace{}%
 \AgdaSymbol{:}\AgdaSpace{}%
@@ -328,8 +329,8 @@ the conversion rest is performed automatically by the reflection machinery:
 \AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
 \AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
 \end{code}
-Evaluating \AF{ze‑uniq‑v} yields the following SMT-LIB\footnote{\texttt{assert-not} is a Vampiric extension with the same semantics as \texttt{(assert (not F))}, but with the effect of marking \texttt{F} as a goal for \vampire's internal heuristics} definitions:
-\begin{Verbatim}
+Evaluating \AF{ze‑uniq‑v} yields the following SMT-LIB:
+\begin{Verbatim}[fontsize=\small]
 (declare-sort vec.V 0)
 (declare-fun vec._+_ (vec.V vec.V) vec.V)
 (declare-fun vec.-_ (vec.V) vec.V)

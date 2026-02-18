@@ -20,9 +20,8 @@ This leads us to another observation.
 Furthermore, \vampire's Horn proofs remain valid if goal clauses $C \to \bot$ are systematically replaced with $C \to G$, for some ground $G$.
 \end{tcolorbox}
 \noindent
-This allows us to transform the proof mechanically, replacing any Horn clause of the form $C \to \bot$ with $C \to G$.
+This allows us to transform the proof mechanically replacing occurrences of $\bot$ with $G$.
 The result is a classical proof showing $\Gamma, (G \to G) \vdash G$, but $G \to G$ is trivial and we obtain $\Gamma \vdash G$ immediately.
-\todo[inline]{(For Michael): Isn't result here $\Gamma, (C \to G) \vdash G$ and then you chose $G = C$?  Or maybe can you say that you just replace $\bot$ with $G$, or this is too cheeky?}
 But we still require a constructive proof.
 \begin{tcolorbox}
 \textbf{Observation.}
@@ -36,18 +35,16 @@ We will now be precise about the details of this round-trip.
 
 \input{latex/agda-to-vampire}
 \subsection{Invoking \vampire}
-\todo[inline]{(For Michael): SMT-LIB comes out of nowhere, maybe we can define it somewhere earlier and reference to it?}
-We now have an SMT-LIB file that \vampire can attempt.
+We now have an SMT-LIB input that \vampire can attempt.
 \vampire, like most ATPs, works best if allowed to run a \emph{portfolio}, trying many different \emph{strategies} until one succeeds.
 A strategy, despite the gradiose name, is simply a collection of options for \vampire.
 The idea is that a single strategy is likely to find a proof quickly or not at all, so if a strategy is not working it is better to start afresh with a new strategy than continue to try hard for a long time.
-We found that the pre-baked CASC~\cite{casc} portfoio was highly effective on the unseen problems generated from Agda, which we note in passing lends credence to the idea that the portfolio was adequately regularised during construction~\cite{spider-regularisation}.
+We found that the pre-baked CASC~\cite{casc} portfolio was highly effective on the unseen\footnote{we note in passing that this lends credence to the idea that the portfolio was adequately regularised during construction~\cite{spider-regularisation}} Agda problems.
 Portfolio modes also allow making full use of available parallelism by running multiple strategies simultaneously.
 
-However, running the CASC portfolio also exposes us to the full range of possible \vampire inferences, some of which can very surprising.
+However, running the CASC portfolio also exposes us to the full range of possible \vampire inferences, some of which can be very surprising.
 We were able to handle almost all of these, but we do disable a few of \vampire's more flamboyant options for the prototype: the final command line was \verb|--mode casc| \verb|--cores 0| \verb|--forced_options| \verb|av=off:ins=0:gsp=off:gs=off:tha=off:ep=off:gtg=off| \verb|<problem>|.
 Some will likely prove difficult to handle fully in this context, including those which escape the Horn fragment, introduce new symbols without an obvious definition, or perform a reduction to SAT~\cite{uses-of-sat}.
-
 \iffalse
 1. ! [X0 : vec] : plus(ze,X0) = X0 [input(assumption)]
 2. ! [X0 : vec] : ze = plus(neg(X0),X0) [input(assumption)]
@@ -72,8 +69,7 @@ Some will likely prove difficult to handle fully in this context, including thos
 88. ze = u [forward demodulation 87,27]
 93. false [subsumption resolution 88,12]
 \fi
-
-\vampire delivers the following proof for the SMT-LIB input above (lightly edited from the raw output):
+\vampire delivers the following proof for the SMT-LIB input above:
 \begin{enumerate}
 	\item $\forall x.~0 + x = x$ (\texttt{neutl})
 	\item $\forall x.~0 = -x + x$ (\texttt{negl})
@@ -96,6 +92,7 @@ symmetry, as it is not obvious, and I had to convince myself that 12 is indeed d
 from 2,10.  Then you probably want to pick up on this point when you describe
 translation steps, as this used to be a problem that you eventually resolved.}
 Note that the proof ends in $\bot$, and requires the negated goal as a premise.
+\vampire treats equations as symmetric, so superpositions may occur in either direction.
 
 \subsection{Transforming the Proof}
 \label{sec:proof-transform}
@@ -107,7 +104,7 @@ Let us specialise \vampire's superposition calculus to operate on Horn premises:
 \inferrule[Resolution]{C \to P \\ P' \wedge D \to \boxed{Q}}{\sigma(C \wedge D \to \boxed{Q})}\and
 \inferrule[Factoring]{P \wedge P' \wedge C \to \boxed{Q}}{\sigma(P \wedge C \to \boxed{Q})}\and
 \inferrule[Equality Resolution]{s = t \wedge C \to \boxed{P}}{\sigma(C \to \boxed{P})}\and
-\inferrule[Superposition Left]{C \to l = r \\ P[l'] \to D \to \boxed{Q}}{\sigma(C \wedge P[r] \wedge D \to \boxed{P})}\and
+\inferrule[Superposition Left]{C \to l = r \\ P[l'] \wedge D \to \boxed{Q}}{\sigma(C \wedge P[r] \wedge D \to \boxed{Q})}\and
 \inferrule[Superposition Right]{C \to l = r \\ D \to P[l']}{\sigma(C \wedge D \to P[r])}
 \end{mathpar}
 where $\sigma = \mgu(P, P')$ in \textsc{Resolution} and \textsc{Factoring}, $\mgu(l, l')$ in both \textsc{Superposition} variants, and $\mgu(s, t)$ in \textsc{Equality Resolution}.
@@ -128,9 +125,9 @@ By case analysis on the rules of the calculus.
 First, replace the root goal clause $G \to \bot$ with the tautology $G \to G$.
 Then, for any inference in the proof that has a goal clause $C \to \bot$ as a premise, replace it with $C \to G$.
 This will produce a conclusion of the form $D \to G$.
-The final empty clause $\to \bot$ in the refutation will be transformed into a clause $\to G$, so we have $\Gamma, (G \to G) \vdash G$, from which we obtain $\Gamma \vdash G$.
+The final empty goal clause $\to \bot$ in the refutation will be transformed into a clause $\to G$, so we have $\Gamma, (G \to G) \vdash G$, from which we obtain $\Gamma \vdash G$.
 In the example above, step 5 is translated to $0 = u \to 0 = u$ and step 15 becomes $0 = u$.
-This is a simple case, but in general $\bot$ may be woven through a proof.
+This is a simple case, but in general $\bot$ may be woven through the entire proof.
 
 \subsubsection{On Friedman}
 This trick is similar to the technique used by Friedman~\cite{friedman} to show that any $\Pi^0_2$ sentence that is a theorem of Peano arithmetic is also a theorem of Heyting arithmetic.
