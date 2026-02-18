@@ -133,7 +133,7 @@ ze-uniq-v = print-prog  (kty V
                          ∷ kthm neutl  ∷ kthm negl  ∷ kthm assoc
                          ∷ kgoal ze-uniq ∷ [])
 \end{code}
-Evaluating \AF{ze‑uniq‑v} yields the following Vampire‑compatible definitions:
+Evaluating \AF{ze‑uniq‑v} yields the following SMT-LIB\footnote{\texttt{assert-not} is a Vampiric extension with the same semantics as \texttt{(assert (not F))}, but with the effect of marking \texttt{F} as a goal for \vampire's internal heuristics} definitions:
 \begin{Verbatim}
 (declare-sort vec.V 0)
 (declare-fun vec._+_ (vec.V vec.V) vec.V)
@@ -141,7 +141,7 @@ Evaluating \AF{ze‑uniq‑v} yields the following Vampire‑compatible definiti
 (declare-const vec.ze vec.V)
 (assert (! (forall ((u vec.V))
                     (= (vec._+_ (vec.ze ) u) u)) :named vec.neutl))
-(assert (! (forall ((u vec.V)) 
+(assert (! (forall ((u vec.V))
                     (= (vec._+_ (vec.-_ u) u) (vec.ze ))) :named vec.negl))
 (assert (! (forall ((u vec.V) (v vec.V) (w vec.V))
                     (= (vec._+_ (vec._+_ u v) w) (vec._+_ u (vec._+_ v w))))
@@ -151,9 +151,9 @@ Evaluating \AF{ze‑uniq‑v} yields the following Vampire‑compatible definiti
 (assert (! (forall () (= (vec._+_ u v) v)) :named e))
 (assert-not (! (= u (vec.ze )) :named vec.ze-uniq))
 \end{Verbatim}
-The resulting proof is non‑trivial and is not discovered by Agda's built‑in
-automatic proof search.  \vampire, however, finds a correct proof instantly;
-for brevity the proof term is omitted here.
+The required proof is non‑trivial and is not discovered by Agda's built‑in
+automatic proof search.
+\vampire, however, finds a correct proof instantly:
 
 \begin{code}[hide]
 ze-uniq u v e = vampagda-f93 where
