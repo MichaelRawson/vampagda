@@ -15,7 +15,7 @@ The structure of the folder is as follows.
 
 2. Conversion of Vampire-generated proofs to Agda
    - `vampagda.prolog` --- a prolog script that turns Vampire-generated
-     output into an Agda term.
+     output into an Agda term. Developed and tested with SWI.
 
 3. Case study
    - `ICplx.agda` --- a hand-written proof of the properties
@@ -51,7 +51,7 @@ The structure of the folder is as follows.
       See subsection below for instructions.
 
 5. Helper files
-   - `tptp.prolog` --- a helper file used by Prolog script.
+   - `tptp.prolog` --- TPTP operator declarations, taken from tptp2X.
    - `Refhelper.agda` --- a helper file used in `Extract.agda`.
    - `vampagda.agda-lib` --- Agda's library definition file.
 
