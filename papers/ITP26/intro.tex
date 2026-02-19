@@ -5,8 +5,7 @@ environments for correct‑by‑construction programming and formal theorem
 proving. Thanks to the Curry–Howard correspondence, program invariants or
 theorems are expressed as types, and correctness follows once the corresponding
 specification type‑checks.
-
-This approach removes dependence on untrusted components such as
+This approach does not depend on untrusted components such as
 SAT/SMT solvers, but it also places a substantial burden on the developer:
 non‑trivial proof obligations frequently arise and must be discharged. In
 practice many of these obligations are routine rather than mathematically deep
@@ -18,36 +17,36 @@ practical adoption of dependently typed systems.
 Proof automation in interactive theorem provers (ITPs) is a longstanding and
 difficult research problem. Most proof assistants provide tactic languages to
 automate some work, but designing efficient proof‑search strategies for a given
-theory remains hard. Naive brute‑force search succeeds only in the simplest
+theory remains hard. Na\"ive brute‑force search succeeds only in the simplest
 cases; more capable methods lead naturally to Automatic Theorem Provers (ATPs).
-At that juncture an ITP faces a choice: rely on external ATPs (which raises
-compatibility and trust issues), re‑implement ATP‑style procedures inside the
-ITP (a costly engineering endeavour), or adopt a combination of both.
+At that juncture an ITP faces a choice: rely on external ATPs
+--- which raises compatibility and trust issues ---
+or implement proof search procedures inside the ITP.
+Typical internal procedures are significantly weaker than the state of the art in ATP.
+Practical ``hammer'' systems such as Isabelle's Sledgehammer or CoqHammer
+use an external ATP to find an initial proof, then use that proof as a ``hint''
+to reconstruct another proof using internal certified procedures.
+The hint could be merely the premises actually required to prove a goal,
+or using intermediate steps from the untrusted proof.
+Sledgehammer works particularly well because the internal prover \emph{metis}
+is relatively strong, and because Isabelle's logic is similar to that of ATPs.
+Dependently-typed systems do not enjoy these advantages.
 
-Some systems have taken the external‑tool route: Isabelle, for example,
-integrates ATPs, SMT solvers and counterexample generators, and then
-reconstructs their proofs inside the prover so that they can be trusted.
-However, much of that technology is based on classical logic (for instance the
-law of excluded middle) and thus does not transfer immediately to
-constructive, dependently typed systems. Tools such as CoqHammer have made
-impressive progress in bridging this gap, but they require deep integration
-with the host prover and substantial machinery to reconcile classical ATP
-proofs with the constructive calculus of inductive constructions --- essentially
-ATP proofs serve mainly as guidance for producing the final constructive
-proof.
-
-In this paper we pursue a deliberately lightweight variant of the external‑tool
-approach. We identify a useful fragment of a dependently typed language that
-can be translated straightforwardly to an ATP, and we concentrate our
-engineering effort on a concise, verifiable pipeline for round‑trip
-translation: (i) translate a goal and the necessary lemmas into the ATP;
+Here we pursue a deliberately lightweight variant of this approach,
+playing to the strengths of existing systems.
+We identify a useful fragment of a dependently typed language that
+can be translated straightforwardly to an ATP \emph{and vice-versa},
+and produce a concise, verifiable round‑trip translation:
+(i) translate a goal and the necessary lemmas into the ATP;
 (ii) invoke the ATP to search for a proof; (iii) reconstruct the ATP proof as an
 ITP proof term; (iv) typecheck the reconstructed term. By confining the
 translation to a well‑chosen fragment, we avoid intrusive changes to either
 system while still enabling substantial automation.
+Proof re-construction also becomes substantially easier: if a proof is found by the external ATP,
+it is almost always reconstructed.
 
 Concretely, we integrate Agda --- based on Martin‑Löf type theory --- with
-Vampire, one of the leading ATPs, multi‑time winner of CADE competition. We use
+\vampire, a leading ATP and multi‑time winner of CADE ATP System Competition (CASC). We use
 Agda's reflection facilities to extract the current goal and environment and to
 emit Vampire problems. This reflection‑based technique does not require any
 changes to Agda. Vampire's output, when successful, is translated back into
@@ -55,14 +54,12 @@ Agda using a compact reconstruction engine implemented in Prolog: Prolog's
 native search facilities map naturally to the reconstruction task. The
 resulting proof term is then certified by Agda's typechecker.
 
-A central claim of this work is that such lightweight integration --- leveraging
+A central claim of this work is that such lightweight integration --- applying
 each tool for what it already does best --- demands minimal implementation
 effort and maintenance compared with deep, invasive integration. Our prototype
-implementation already demonstrates practicality: we used it to discharge
+implementation is already practical: we used it to discharge
 properties of a representation of the complex field with roots of unity that
 arose in a real research project. What previously required an Agda specialist
 around two full days was produced automatically by our pipeline.
-
 The remainder of the paper describes the translated fragment, the translation
-and reconstruction algorithms, implementation details, and an application to
-the running example.
+and reconstruction algorithms, implementation details, and a case study.
