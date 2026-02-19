@@ -28,8 +28,7 @@
 
 Agda is a dependently‑typed functional programming language: it possesses
 inductive families, which are comparable to Haskell’s GADTs, but whose
-indices may be values as well as types. 
-
+indices may be values as well as types.
 Agda is also a proof assistant: it provides an interactive environment for
 writing and checking formal proofs.  The system is based on intuitionistic
 type theory, a foundational framework for constructive mathematics
@@ -37,7 +36,6 @@ developed by Per Martin‑L\"of.  It shares many characteristics with other
 dependently‑typed proof assistants such as Rocq, Idris, or Lean.
 
 % Algebraic data types
- 
 As an example of an algebraic data type, consider a type of binary trees,
 \AD{Tree}, which has two constructors: \AC{leaf}, which takes no arguments,
 and \AC{node}, which takes two arguments, both of type \AF{Tree}.  Functions
@@ -99,10 +97,8 @@ on such data types can be defined recursively; for instance, the function
 \end{code}
 }
 \end{mathpar}
-
 The true expressive power of Agda emerges when one defines dependent
 types, such as the \AF{Path} type shown below.
-
 \begin{mathpar}
 \codeblock{\begin{code}%
 %
@@ -195,8 +191,7 @@ types, such as the \AF{Path} type shown below.
 \end{code}
 }
 \end{mathpar}
-
-The type is *indexed* by \AD{Tree} and represents all valid paths in the
+The type is \emph{indexed} by \AD{Tree} and represents all valid paths in the
 tree supplied as an argument.  It has three constructors: \AC{done},
 signalling termination at the tree \AB{t}; and \AC{left} and \AC{right},
 which descend into the left or right sub‑tree respectively, provided that
@@ -213,7 +208,6 @@ when a predicate is a proposition (\ie{} it has at most one inhabitant), the
 logical proof and the Agda program are directly interchangeable.  For
 example, consider the propositional predicates \AD{IsEven} and
 \AD{\_<\_} defined below.
-
 \begin{mathpar}
 \codeblock{\begin{code}%
 %
@@ -236,8 +230,10 @@ example, consider the propositional predicates \AD{IsEven} and
 \>[10]\AgdaSymbol{:}\AgdaSpace{}%
 \AgdaSymbol{\{}\AgdaBound{n}\AgdaSpace{}%
 \AgdaSymbol{:}\AgdaSpace{}%
-\AgdaDatatype{ℕ}\AgdaSymbol{\}}\AgdaSpace{}%
-\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\AgdaSymbol{\}}\<%
+\\
+%
+\>[10]\AgdaSymbol{→}\AgdaSpace{}%
 \AgdaDatatype{IsEven}\AgdaSpace{}%
 \AgdaBound{n}\AgdaSpace{}%
 \AgdaSymbol{→}\AgdaSpace{}%
@@ -278,8 +274,10 @@ example, consider the propositional predicates \AD{IsEven} and
 \AgdaSymbol{\{}\AgdaBound{m}\AgdaSpace{}%
 \AgdaBound{n}\AgdaSpace{}%
 \AgdaSymbol{:}\AgdaSpace{}%
-\AgdaDatatype{ℕ}\AgdaSymbol{\}}%
-\>[23]\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\AgdaSymbol{\}}\<%
+\\
+%
+\>[10]\AgdaSymbol{→}\AgdaSpace{}%
 \AgdaBound{m}\AgdaSpace{}%
 \AgdaOperator{\AgdaDatatype{<}}\AgdaSpace{}%
 \AgdaBound{n}\AgdaSpace{}%
@@ -294,10 +292,8 @@ example, consider the propositional predicates \AD{IsEven} and
 \end{code}
 }
 \end{mathpar}
-
 To incorporate equality into predicate logic we employ the familiar
 definition
-
 \begin{code}%
 %
 \>[2]\AgdaKeyword{data}\AgdaSpace{}%
@@ -321,21 +317,19 @@ definition
 \AgdaOperator{\AgdaDatatype{≡}}\AgdaSpace{}%
 \AgdaBound{x}\<%
 \end{code}
-
 which asserts that two terms are equal when they reduce to the same
 normal form.  In this way we obtain an interpretation of predicate logic
 with equality.
-
 Note that for proof‑relevant Agda predicates such as \AF{Path}, there is no
-exact analogue on the logical side of the correspondence.  While such
-predicates can sometimes be handled, it is clear that automated theorem
-provers such as Vampire are unable to support them in full generality.
+exact analogue on the logical side of the correspondence.
+% While such predicates can sometimes be handled, it is clear that automated theorem provers such as Vampire are unable to support them in full generality.
+% MR: it's not *clear* to me. In fact the whole thing seems a bit fuzzy:
+% I could imagine encodings get you a long way, perhaps all the way with enough effort - but then, is it what we asked for in the first place?
 
 % Reflection Mechanism
-
 One important feature that we shall exploit in this work is Agda’s
-reflection mechanism—the ability to obtain a syntactic representation of
-any internal term, analogous to the ``quote/unquote’’ facility in Lisp.
+reflection mechanism: the ability to obtain a syntactic representation of
+any internal term, analogous to quotation in Lisp.
 Reflection was originally introduced to facilitate proof automation.
 Because Agda does not provide a separate tactic language like Rocq or Lean,
 reflection enables the implementation of tactics directly within Agda.
@@ -344,9 +338,7 @@ apply an algorithm that builds an abstract syntax tree (AST) for the term,
 and finally unquote the AST back into an Agda term.  The concluding
 unquotation triggers type‑checking, guaranteeing that only well‑typed
 objects can be produced.
-
 Consider the following illustration:
-
 \begin{code}[hide]%
 \>[0]\AgdaKeyword{module}\AgdaSpace{}%
 \AgdaModule{R}\AgdaSpace{}%
@@ -385,7 +377,6 @@ Consider the following illustration:
 \>[2]\AgdaKeyword{open}\AgdaSpace{}%
 \AgdaModule{Pattern}\<%
 \end{code}
-
 \begin{mathpar}
 \codeblock{\begin{code}%
 %
@@ -466,14 +457,14 @@ Consider the following illustration:
 %
 \>[5]\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
 \AgdaInductiveConstructor{clause}%
-\>[215I]\AgdaSymbol{((}\AgdaString{"x"}\AgdaSpace{}%
+\>[214I]\AgdaSymbol{((}\AgdaString{"x"}\AgdaSpace{}%
 \AgdaOperator{\AgdaInductiveConstructor{,}}\AgdaSpace{}%
 \AgdaInductiveConstructor{vArg}\AgdaSpace{}%
 \AgdaInductiveConstructor{`ℕ}\AgdaSymbol{)}\AgdaSpace{}%
 \AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
 \AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
 \\
-\>[215I][@{}l@{\AgdaIndent{0}}]%
+\>[214I][@{}l@{\AgdaIndent{0}}]%
 \>[15]\AgdaSymbol{(}\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
 \AgdaSymbol{(}\AgdaInductiveConstructor{`suc}\AgdaSpace{}%
 \AgdaSymbol{(}\AgdaInductiveConstructor{var}\AgdaSpace{}%
@@ -520,5 +511,4 @@ Consider the following illustration:
 \end{code}
 }
 \end{mathpar}
-
-
+\todo[inline]{Feels like you meant to say something here?}

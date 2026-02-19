@@ -11,7 +11,7 @@ module _ where
 \section{\label{sec:running}Case Study}
 
 To illustrate the practicality of the proposed Agda–Vampire integration 
-we present a running example drawn from a real‑world formalisation effort.
+we present a case study drawn from a real‑world formalisation effort.
 The problem was selected because of:
 \begin{description}
   \item[practical relevance] --- it arose during one of our own formalisation
@@ -94,7 +94,6 @@ constitute a commutative ring.  These names used in types are defined
 in Agda's standard library and expand to the expected formulations.
 For instance \AF{Commutative} \AF{\_+ᶠ\_} expands to: ∀ \AB{x} \AB{y} →
 \AB{x} \AF{+ᶠ} \AB{y} \AF{≡} \AB{y} \AF{+ᶠ} \AB{x}.
-
 We now postulate the properties of \AF{-ωᶠ} that stem from the algebra
 of exponents.  Interpreting $z = e^{-2\pi}$, the intended equalities are:
 $$
@@ -112,7 +111,6 @@ constitute the logical backbone of the subsequent development.
     ω-xy-xz  :  -ωᶠ (x +ⁿ y +ⁿ (x *ⁿ y)) ((1 +ⁿ x) *ⁿ z) ≡ -ωᶠ y z
     ω-x-y+z  :  -ωᶠ x (y +ⁿ z) ≡ -ωᶠ x y *ᶠ -ωᶠ x z
 \end{code}
-
 Next, on the left we introduce an axiomatic theory of the real numbers.  The signature
 includes the usual arithmetic operations, a primitive embedding of natural
 numbers \AF{ι}, a unary minus, an multiplicative ``inverse'' operation \AF{inv}
@@ -205,7 +203,6 @@ usual identities for complex exponentiation:
 \end{code}
 }
 \end{mathpar}
-
 Having prepared the real and trigonometric infrastructure, we implement complex
 numbers as ordered pairs of reals and define the usual arithmetic operations.
 Complex exponentiation is defined via the Euler formula, and roots of unity
@@ -261,12 +258,11 @@ e^i_ x = (cos x) + (sin x) i
 \end{code}
 }
 \end{mathpar}
-
 The aim now is to demonstrate that the twelve theorems---eight concerning ring
 properties and four concerning roots‑of‑unity properties---introduced at the
 beginning of this section hold for \AF{ℂ} under the operations defined above. We
 translate the preceding definitions, together with the properties of the real
-and natural numbers, into \vampire and apply the prover to each goal. Detailed
+and natural numbers and apply \vampire to each goal. Detailed
 specifications are provided in the supplementary material located in the
 subdirectory \texttt{complex}. Here we simply note that all twelve theorems were proved
 automatically in a fraction of a second---an outcome that is both gratifying and

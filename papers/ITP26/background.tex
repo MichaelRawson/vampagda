@@ -13,7 +13,7 @@ The best-known difference is a cultural preference for constructivism in type-th
 Less well-understood in our experience is that logical systems --- including \vampire~--- draw a distinction between \emph{terms} and \emph{formulae}.
 Terms are inhabitants of the \emph{domain of discourse}, which are implicitly assumed to be non-empty: this renders questions about whether a type is inhabited uninteresting, as all types are inhabited.
 Deduction instead happens by deriving new formulae from old using the logic of the system.
-Perhaps confusingly, terms can sometimes be Boolean~\cite{fool}.
+Perhaps confusingly, terms can be Boolean~\cite{fool}.
 On the other hand, type-theoretic systems often make no such distinction: there are simply terms, stratified by the has-type relation $t : \tau$.
 Our task here is to reconcile the type system of Agda and the logic of \vampire: we will now describe both, after introducing some notation.
 
@@ -47,8 +47,8 @@ Most general unifiers can be computed with a \emph{unification algorithm}.
 It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic~\cite{alasca} or inductively-defined data~\cite{coming-to-terms}) and for higher-order logic~\cite{vampire-ho}, but we use only the first-order core here.
 We chose \vampire because it is empirically very successful, and because one author was familiar with its behaviour, but we expect that this work could be profitably transplanted on to another ATP system that uses a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
 Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
-Other ATP systems will have complementary strengths.
-\vampire also has potential for further extensions (\cref{sec:discussion}), further improving both its ability to prove theorems and handle Agda proof goals.
+Different systems will have complementary strengths.
+\vampire also has potential for further extensions (\cref{sec:discussion}), improving its ability to dispatch Agda goals.
 Given the audience, we would like to make a few clarifications about \vampire and systems like it:
 \begin{description}
 	\item[Fully automatic.] \vampire is a completely automatic push-button system that requires no interaction from the user. Given an input, it terminates only to report that the input is a theorem or non-theorem\footnote{in some (incomplete) configurations, \vampire may also give up}, or if a user-specified resource bound is exceeded.

@@ -26,7 +26,7 @@ laxity is justified as the overall process of finding a valid proof may
 fail.  There is no guarantee that the
 back‑end ATP will discover a proof; even if a proof is found, the
 translated proof may be unsound, which is why the imported proof must be
-type‑checked, which may itself fail.  Moreover, as our integration evolves,
+type‑checked.  Moreover, as our integration evolves,
 this modular approach facilitates experimentation with new features.
 
 
@@ -34,7 +34,7 @@ this modular approach facilitates experimentation with new features.
 \todo[inline]{(For Artem): Explain that these are based on reflections that
 traverse the internal representaiton of Agda terms}
 We provide a collection of macros that accept the name of an Agda definition
-and emit a \vampire‑compatible representation.  In particular:
+and emit an SMT-LIB representation.  In particular:
 \begin{description}
 \item[\AM{kty}] declares a new sort to \vampire.
 \item[\AM{kdata}] translates an inductive algebraic
@@ -84,7 +84,7 @@ precluding the construction of dependent $\Pi$‑types\todo{you'll get a $\Pi$-t
 fragment.  Consequently, the type may contain a mixture of named arguments of
 simple datatypes and propositional components that reference variables of
 simple types, while the right‑hand side must be a proposition.  At present the
-only supported proposition is propositional equality\footnote{although there is no theoretical difficulty in supporting other relations}, which implicitly means
+only supported proposition is propositional equality\footnote{although \vampire and the proof conversion can handle arbitrary relations}, which implicitly means
 that we assume UIP\todo{what's UIP?} in Agda.
 \item Goals, like theorems, must be in Horn form.  During translation we
 convert all premises of the goal into named constants and negate the right‑hand
