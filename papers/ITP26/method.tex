@@ -42,8 +42,7 @@ We found that the pre-baked CASC~\cite{casc} portfolio was highly effective on t
 Portfolio modes also allow making full use of available parallelism by running multiple strategies simultaneously.
 
 However, running the CASC portfolio also exposes us to the full range of possible \vampire inferences, some of which can be very surprising.
-We were able to handle almost all of these, but we do disable a few of \vampire's more flamboyant options for the prototype: the final command line was \verb|--mode casc| \verb|--cores 0| \verb|--forced_options| \verb|av=off:ins=0:gsp=off:gs=off:tha=off:ep=off:gtg=off| \verb|<problem>|.
-Some will likely prove difficult to handle fully in this context, including those which escape the Horn fragment, introduce new symbols without an obvious definition, or perform a reduction to SAT~\cite{uses-of-sat}.
+We have not implemented \emph{all} of \vampire's inferences for this prototype, but we have done enough such that all the proofs in \cref{sec:running} are found and reconstructed while using the portfolio.
 \iffalse
 1. ! [X0 : vec] : plus(ze,X0) = X0 [input(assumption)]
 2. ! [X0 : vec] : ze = plus(neg(X0),X0) [input(assumption)]
@@ -202,4 +201,7 @@ Introducing definitions is easy, for they simply become Agda definitions.
 Eliminating definitions is more involved but is essentially equational reasoning of the same flavour as the superposition rule.
 \vampire also knows about the properties of inductively-defined datatypes, and will e.g. deduce $x = y$ and $l = k$ from $x :: l = y :: k$.
 This kind of reasoning turns out to be mechanical and easy to translate.
-In the end, we handle 21 distinct inferences.
+In the end, we handle 21 named inferences.
+
+Some inferences will prove difficult to handle fully in this context, including those which escape the Horn fragment, introduce new symbols without an obvious definition, or perform a reduction to SAT~\cite{uses-of-sat}.
+If desired, it is possible to disable \vampire's more flamboyant options in exchange for reduced proving power: we would recommend the command line flag \verb|--forced_options| \verb|av=off:ins=0:gsp=off:gs=off:tha=off:ep=off:gtg=off|.
