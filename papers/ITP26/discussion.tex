@@ -29,16 +29,16 @@ For example, synthesising an inhabitant of type $\mathbb{N}$ can
 be reduced to a Vampire goal \texttt{nat}.
 This would then be provable using an \emph{axiom} \texttt{zero}.
 CoqHammer~\cite{coqhammer} and Lean‑auto~\cite{leanauto} demonstrate that
-more elaborate translations for more of Agda are feasible, but the details need to be finalised and reconciled
-with the approach that we take here.
-\todo[inline]{Fit Harrop in here somehow?}
+more elaborate translations for more of Agda are feasible, but the details need to be reconciled
+with the approach taken here.
+\todo{Fit Harrop in here somehow?}
 
 \paragraph*{Readable Proofs}
-The proofs generated presently mirror \vampire's proofs, producing one intermediate Agda type/term pair for each step of a \vampire proof.
+The generated proofs mirror \vampire's proofs, producing one Agda definition for each step of a \vampire proof.
 This is ideal for inspecting the result and diagnosing problems, but often very verbose.
 We already apply some simplification during generation, but further work on a ``proof prettifier'' would substantially improve usability.
-Normalising proofs works, but often produces very large terms ---
-as one might expect from what is effectively cut-elimination.
+Normalising proofs works, but produces very large terms ---
+as expected from what is effectively cut-elimination.
 Our aim is a sensible
 middle ground that produces proofs resembling those a human would write.
 \iffalse

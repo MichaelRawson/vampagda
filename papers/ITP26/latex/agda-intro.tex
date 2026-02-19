@@ -22,10 +22,8 @@
 \AgdaModule{Data.Unit}\<%
 \end{code}
 
-\todo[inline]{Agda and its logic, existing automation}
-
 % What Agda is and its logic
-
+\noindent
 Agda is a dependently‑typed functional programming language: it possesses
 inductive families, which are comparable to Haskell’s GADTs, but whose
 indices may be values as well as types.
@@ -97,8 +95,7 @@ on such data types can be defined recursively; for instance, the function
 \end{code}
 }
 \end{mathpar}
-The true expressive power of Agda emerges when one defines dependent
-types, such as the \AF{Path} type shown below.
+The true expressive power of Agda emerges when one defines dependent types.
 \begin{mathpar}
 \codeblock{\begin{code}%
 %
@@ -191,7 +188,7 @@ types, such as the \AF{Path} type shown below.
 \end{code}
 }
 \end{mathpar}
-The type is \emph{indexed} by \AD{Tree} and represents all valid paths in the
+The \AF{Path} type is \emph{indexed} by \AD{Tree} and represents all valid paths in the
 tree supplied as an argument.  It has three constructors: \AC{done},
 signalling termination at the tree \AB{t}; and \AC{left} and \AC{right},
 which descend into the left or right sub‑tree respectively, provided that
@@ -329,10 +326,9 @@ exact analogue on the logical side of the correspondence.
 % Reflection Mechanism
 One important feature that we shall exploit in this work is Agda’s
 reflection mechanism: the ability to obtain a syntactic representation of
-any internal term, analogous to quotation in Lisp.
-Reflection was originally introduced to facilitate proof automation.
-Because Agda does not provide a separate tactic language like Rocq or Lean,
-reflection enables the implementation of tactics directly within Agda.
+internal terms, analogous to quotation in Lisp.
+Reflection was originally introduced to facilitate proof automation,
+as Agda does not provide a separate tactic language like Rocq or Lean,
 The typical workflow is to reflect the type of the term to be constructed,
 apply an algorithm that builds an abstract syntax tree (AST) for the term,
 and finally unquote the AST back into an Agda term.  The concluding

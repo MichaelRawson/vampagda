@@ -28,7 +28,6 @@ But we still require a constructive proof.
 \vampire's core calculus is constructively valid.
 \end{tcolorbox}
 \noindent
-This last observation may be surprising to some, but it is true.
 The classical aspects of \vampire are confined to the normal form translation (which may e.g. perform double-negation elimination), and the principle of proof by refutation.
 Overall, this means that an Agda hole $G$ in context $\Gamma$ can be translated into an input that \vampire can attempt (\cref{sec:agda-to-vampire}), and the resulting proof can be transformed (\cref{sec:proof-transform}) into a constructive proof of $\Gamma \vdash G$ as Agda terms (\cref{sec:vampire-to-agda}), automatically filling the hole.
 We will now be precise about the details of this round-trip.
@@ -37,9 +36,9 @@ We will now be precise about the details of this round-trip.
 \subsection{Invoking \vampire}
 We now have an SMT-LIB input that \vampire can attempt.
 \vampire, like most ATPs, works best if allowed to run a \emph{portfolio}, trying many different \emph{strategies} until one succeeds.
-A strategy, despite the gradiose name, is simply a collection of options for \vampire.
-The idea is that a single strategy is likely to find a proof quickly or not at all, so if a strategy is not working it is better to start afresh with a new strategy than continue to try hard for a long time.
-We found that the pre-baked CASC~\cite{casc} portfolio was highly effective on the unseen\footnote{we note in passing that this lends credence to the idea that the portfolio was adequately regularised during construction~\cite{spider-regularisation}} Agda problems.
+A strategy is simply a collection of options for \vampire.
+The idea is that a single strategy is likely to find a proof quickly or not at all, so it is better to restart afresh regularly with a new strategy than continue to try hard for a long time.
+We found that the pre-baked CASC~\cite{casc} portfolio was highly effective on the unseen\footnote{this lends credence to the idea that the portfolio was adequately regularised during construction~\cite{spider-regularisation}} Agda problems.
 Portfolio modes also allow making full use of available parallelism by running multiple strategies simultaneously.
 
 However, running the CASC portfolio also exposes us to the full range of possible \vampire inferences, some of which can be very surprising.
@@ -172,12 +171,12 @@ Neither option was attractive for us.
 Modifying \vampire is a great deal of work, causing a (small but present) performance hit and producing a maintenance burden.
 Invoking a certifying ATP on proof steps is also considerable integration work, and occasionally the certifying ATP times out in hard-to-predict ways.
 
-Instead, we take advantage of the fact that \vampire produces standard TSTP~\cite{tptp} proofs, which are valid Prolog~\cite{iso-prolog} with some special operators defined.
+Instead, we exploit the fact that \vampire produces TSTP~\cite{tptp} proofs, which are valid Prolog~\cite{iso-prolog} with some special operators defined.
 We implement the TSTP-Agda translation with a Prolog script.
 The script first reads the proof into an internal database using \texttt{read/1}, recording the name (e.g. \texttt{superposition}) of inferences and their premises.
 At this stage, we ensure that clauses are Horn and replace any $\bot$ with $G$, as above.
 Then, for each step in the proof, the script performs backtracking \emph{search} for a valid e.g. superposition step that produces the correct conclusion given the premises, building an Agda proof term as it goes.
-The script must handle \vampire's idiosyncrasies, including variable renaming and implicitly treating equality as symmetric.
+The script handles \vampire's idiosyncrasies, including variable renaming and implicitly treating equality as symmetric.
 On success, the proof term for the step is complete.
 
 \textbf{We highly recommend this method for similar tasks}.
@@ -189,19 +188,18 @@ We think this improved behaviour is because the Prolog script \emph{knows it is 
 \subsubsection{Edge Cases and Other Inferences}
 \label{sec:edge-cases}
 There is one final mismatch between \vampire's logic and Agda's: empty domains.
-In classical first-order logic, all domains are considered implicitly non-empty:
-$$\forall x.~P(x),~\forall x.~(P(x) \implies Q) \vdash Q$$
+In classical first-order logic, all domains are considered implicitly non-empty, so that $\forall x.~P(x)$ and $\forall x.~(P(x) \implies Q)$ entail $Q$.
 However, this does not always hold in Agda as the domain of $x$ may have \emph{no} inhabitants.
 When this situation occurs, the Prolog script looks around for bound variables or constants of the appropriate sort to show that the domain is inhabited.
 In the rare event that this still fails, a hole is left for the user to fill.
 
 
 \vampire also has more inferences than we admitted earlier: at the time of writing it has around 200 (!).
-This was not a concern in practice: many relate to logical features (such as arithmetic) outside of the fragment we consider here; some relate to translation into clause normal form, unnecessary here and some are special cases of the core calculus and can be dealt with as such.
+This was not a concern in practice: many relate to inputs like arithmetic outside of the fragment we consider here; some relate to translation into clause normal form, unnecessary here and some are special cases of the core calculus and can be dealt with as such.
 We must only handle the remainder, which turn out to be straightforward.
 \vampire likes to introduce and eliminate definitions for terms as it sees fit, and we must go along with it.
-Introducing definitions is easy, for they simply become local Agda definitions.
-Eliminating definitions is more involved but is essentially aggressive equational reasoning of the same flavour as the superposition rule.
+Introducing definitions is easy, for they simply become Agda definitions.
+Eliminating definitions is more involved but is essentially equational reasoning of the same flavour as the superposition rule.
 \vampire also knows about the properties of inductively-defined datatypes, and will e.g. deduce $x = y$ and $l = k$ from $x :: l = y :: k$.
 This kind of reasoning turns out to be mechanical and easy to translate.
 In the end, we handle 21 distinct inferences.

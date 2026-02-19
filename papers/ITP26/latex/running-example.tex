@@ -66,10 +66,10 @@ We begin by declaring the interface that captures the algebraic operations and
 their associated laws.  The module Interface introduces a carrier set \AF{F}
 together with addition, negation, multiplication, distinguished constants
 \AF{𝟘ᶠ} and \AF{𝟙ᶠ}, and a primitive for roots of unity, \AF{-ωᶠ}.  The latter
-takes two natural numbers $n$ and $k$ and denotes the primitive $n$-th root of
+denotes the primitive $n$-th root of
 unity raised to the $k$-th power.  Because roots of unity are traditionally
 defined only for $n>0$, we adopt the convention where \AF{-ωᶠ} $n$ denotes
-$(n+1)$-th root of unty.  In other words we (morally) interpret \AF{-ωᶠ} \AB{n}
+$(n+1)$-th root of unity.  In other words we (morally) interpret \AF{-ωᶠ} \AB{n}
 \AB{k} as $\exp ({-i2πk} / (1 + n))$ thereby avoiding the degenerate case
 $n=0$.
 \begin{code}[hide]%
