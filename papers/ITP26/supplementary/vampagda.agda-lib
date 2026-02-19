@@ -1,0 +1,3 @@
+name: vampagda
+depend: standard-library
+include: .
