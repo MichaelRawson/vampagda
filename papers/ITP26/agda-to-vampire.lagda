@@ -9,9 +9,6 @@ open import Extract
 open import Smt
 \end{code}
 
-
-
-% TODO(artem) Rename this file, this is not an example anymore.
 \subsection{\label{sec:agda-to-vampire}Translating Agda Terms to Horn Clauses}
 
 The translation of Agda formulae proceeds in three conceptual stages:
@@ -31,10 +28,8 @@ this modular approach facilitates experimentation with new features.
 
 
 \paragraph*{Reflection}
-\todo[inline]{(For Artem): Explain that these are based on reflections that
-traverse the internal representaiton of Agda terms}
 We provide a collection of macros that accept the name of an Agda definition
-and emit an SMT-LIB representation.  In particular:
+quote the term and emit an SMT-LIB representation.  In particular:
 \begin{description}
 \item[\AM{kty}] declares a new sort to \vampire.
 \item[\AM{kdata}] translates an inductive algebraic
@@ -61,7 +56,6 @@ module Ex where
                                  --            (= (add (su x) y) (su (add x y))))
                                  --  :named add-clause-2))
 \end{code}
-\todo[inline]{(For Artem): Explain the :named bit}
 Stated theorems (\eg{} some facts about natural numbers) can be turned
 into an axiom using the \AM{kthm} macro; this simply translates the type into an assertion.
 Note that we do not verify the existence of a proof --- we only inspect the type.
@@ -79,13 +73,13 @@ or indices are not permitted.  Although \vampire offers limited support for
 parametrised types such as polymorphic lists, we currently do not
 handle them.
 \item For functions we demand arguments of simple, non‑dependent types, thereby
-precluding the construction of dependent $\Pi$‑types\todo{you'll get a $\Pi$-type though, right? Just not a really weird one.}.
+forbiding dependent functions.
 \item For theorems we enforce that the overall type resides in the Horn
 fragment.  Consequently, the type may contain a mixture of named arguments of
 simple datatypes and propositional components that reference variables of
 simple types, while the right‑hand side must be a proposition.  At present the
 only supported proposition is propositional equality\footnote{although \vampire and the proof conversion can handle arbitrary relations}, which implicitly means
-that we assume UIP\todo{what's UIP?} in Agda.
+that we assume Uniqueness of Identity Proofs (UIP) in Agda.
 \item Goals, like theorems, must be in Horn form.  During translation we
 convert all premises of the goal into named constants and negate the right‑hand
 side using \texttt{assert‑not}\footnote{\texttt{(assert-not F)} is a Vampiric extension with the same semantics as \texttt{(assert (not F))}, but with the additional effect of marking \texttt{F} as a goal for \vampire's internal heuristics}.
@@ -93,8 +87,9 @@ side using \texttt{assert‑not}\footnote{\texttt{(assert-not F)} is a Vampiric 
 
 
 \paragraph*{Translation}
-The macros generate a compact S‑expression‑like\todo{SMT-LIB?} abstract syntax tree, which is
-subsequently rendered as a string.  This string is fed to \vampire; the
+We define a type to represent a subset of SMT-LIB programs.  Macros tranlsate
+turn into the element of this type which is subsequently rendered 
+as a string.  This string is fed to \vampire; the
 resulting proof is processed by the proof‑converter described in
 Section~\ref{sec:vampire-to-agda} and finally emitted as Agda code.
 
@@ -104,8 +99,10 @@ comprising a zero vector \AF{ze}, addition \AF{\_+\_}, and negation \AF{-\_},
 together with three axioms: associativity of addition, left‑hand neutrality of
 zero, and left‑hand inverse for addition:
 \begin{mathpar}
-\codeblock{\begin{code}
+\begin{code}[hide]
 postulate
+\end{code}
+\codeblock{\begin{code}
   V     : Set
   ze    : V
   _+_   : V → V → V
@@ -132,10 +129,8 @@ proved.  As can be seen, only the names of the definitions need to be provided;
 the rest of the conversion is performed automatically by the reflection machinery:
 \begin{code}
 ze-uniq-v : String
-ze-uniq-v = print-prog  (kty V
-                         ∷ kfun-ty _+_ ∷ kfun-ty -_ ∷ kfun-ty ze
-                         ∷ kthm neutl  ∷ kthm negl  ∷ kthm assoc
-                         ∷ kgoal ze-uniq ∷ [])
+ze-uniq-v = print-prog  (kty V ∷ kfun-ty _+_ ∷ kfun-ty -_ ∷ kfun-ty ze ∷ kthm neutl
+                         ∷ kthm negl  ∷ kthm assoc ∷ kgoal ze-uniq ∷ [])
 \end{code}
 Evaluating \AF{ze‑uniq‑v} yields the following SMT-LIB:
 \begin{Verbatim}[fontsize=\small]
