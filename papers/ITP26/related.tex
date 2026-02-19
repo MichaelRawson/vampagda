@@ -1,17 +1,16 @@
 \section{Related Work}
+Combining automated and interactive theorem proving is a relatively young idea.
+Ahrendt et al~\cite{ahrendt} are prescient in their assessment of the promise and challenges involved.
+It is encouraging that of six challenges they identify in their Section 2, two are completely solved,
+significant progress has been made on large theories and inductive reasoning,
+and only mismatched logic and lack of specialisation to the target domain remain unresolved.
+Various approaches were tried around this time, including Tammet and Smith's experiments with Gandalf, ALF, and the Horn fragment~\cite{alf-hammer}, closely related to our own.
 
-\todo[inline]{(For Michael): I am very much out of my comfort zone here,
-so I might be saying stupid things here, please check carefully and add
-more references}
-
-Sledgehammer for Isabelle/HOL established the canonical hammer architecture:
-select premises from the prover library, translate goals and premises to ATP
-formats, call external ATPs and SMT solvers, and reconstruct ATP results inside
-the prover so that the final proof is trusted~\cite{sledgehammer}. HOL(y)Hammer
-implements this architecture at scale, with extensive engineering and empirical
-work on premise selection and large‑benchmark evaluation~\cite{holyhammer}.
-Recent extensions integrate SMT support into Sledgehammer, further broadening
-its applicability~\cite{smtisabelle}.
+Today, Isabelle's \emph{sledgehammer}~\cite{sledgehammer} is the archetypal hammer:
+the system selects premises from the prover library, exports goals and premises to a variety of ATPs~\cite{hammer-provers},
+retrieves the required premises from the ATP proofs, and finally uses internal automation to recover a certified proof.
+Recent work~\cite{smtisabelle} recovers very fine-grained proofs from SMT solvers, and in a curious turn of events it was also shown that external ATPs are not crucial for Sledgehammer~\cite{sledgehammering-without-atps}.
+In a similar vein, we could also mention HOL(y)Hammer~\cite{holyhammer}, \textsf{MizAR}~\cite{mizar}, and the recent first hammer for Metamath~\cite{metamath-hammer}.
 
 CoqHammer adapts the hammer paradigm to Rocq's calculus of inductive
 constructions: it translates Rocq goals to first‑order ATPs, employs heuristic
@@ -35,6 +34,7 @@ back‑end provers (automated and interactive) and discharged automatically
 \cite{why3}. Why3 exemplifies a low‑invasion, multi‑backend approach that
 reduces the need for invasive changes to the host environment.
 
+\iffalse
 There exists a large family of ATPs similar in usage to Vampire (for example,
 E, Z3, Leo‑III and Zipperposition). They differ in the logics and proof calculi
 they implement (ranging from first‑order logic with extensions to higher‑order
@@ -43,6 +43,7 @@ tableau, paramodulation, etc.). Any of these systems can serve as a hammer back
 end; the principal engineering challenge is establishing sound, practical
 translations to and from the host prover. For surveys and in‑depth comparisons
 of ATPs and their capabilities see~\cite{hammer-provers}.
+\fi
 
 Agda‑specific integrations with external provers are relatively scarce. The
 closest work is Agda–Waldmeister integration~\cite{struth-agda-atp}, which identifies
@@ -57,15 +58,3 @@ Agda's built‑in automatic search (historically Agsy, rewritten in more recent
 versions) attempts to synthesise inhabitants for a goal type and is effective
 for simple cases, but it rarely suffices where non‑trivial composition of
 premises or sophisticated search is required.
-
-\todo[inline]{What about the use of Machine Learning to automate proofs,
-people are surely doing this, but I have no idea what's the state of the
-art}
-
-\todo[inline]{Katya's Hindley-Milner constructive inference --- I am not
-sure what is the reference here}
-
-\todo[inline]{We could say something about MizAR for Mizar, but this
-feels a bit too remote}
-
-
