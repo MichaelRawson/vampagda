@@ -520,3 +520,165 @@ isbn="978-3-540-35749-0"
   year={1995},
   publisher={Courier Corporation}
 }
+
+@inproceedings{sledgehammer,
+  author       = {Lawrence C. Paulson and
+                  Jasmin Christian Blanchette},
+  editor       = {Geoff Sutcliffe and
+                  Stephan Schulz and
+                  Eugenia Ternovska},
+  title        = {Three years of experience with Sledgehammer, a Practical Link Between
+                  Automatic and Interactive Theorem Provers},
+  booktitle    = {The 8th International Workshop on the Implementation of Logics, {IWIL}
+                  2010, Yogyakarta, Indonesia, October 9, 2011},
+  series       = {EPiC Series in Computing},
+  volume       = {2},
+  pages        = {1--11},
+  publisher    = {EasyChair},
+  year         = {2010},
+  url          = {https://doi.org/10.29007/36dt},
+  doi          = {10.29007/36DT},
+  timestamp    = {Sun, 15 Aug 2021 00:16:53 +0200},
+  biburl       = {https://dblp.org/rec/conf/lpar/PaulsonB10.bib},
+  bibsource    = {dblp computer science bibliography, https://dblp.org}
+}
+
+@Article{holyhammer,
+author={Kaliszyk, Cezary
+and Urban, Josef},
+title={HOL(y)Hammer: Online ATP Service for HOL Light},
+journal={Mathematics in Computer Science},
+year={2015},
+month={Mar},
+day={01},
+volume={9},
+number={1},
+pages={5-22},
+abstract={HOL(y)Hammer is an online AI/ATP service for formal (computer-understandable) mathematics encoded in the HOL Lightsystem. The service allows its users to upload and automatically process an arbitrary formal development (project) based on HOL Light, and to attack arbitrary conjectures that use the concepts defined in some of the uploaded projects. For that, the service uses several automated reasoning systems combined with several premise selection methods trained on all the project proofs. The projects that are readily available on the server for such query answering include the recent versions of the Flyspeck, Multivariate Analysis and Complex Analysis libraries. The service runs on a 48-CPU server, currently employing in parallel for each task 7 AI/ATP combinations and 4 decision procedures that contribute to its overall performance. The system is also available for local installation by interested users, who can customize it for their own proof development. An Emacs interface allowing parallel asynchronous queries to the service is also provided. The overall structure of the service is outlined, problems that arise and their solutions are discussed, and an initial account of using the system is given.},
+issn={1661-8289},
+doi={10.1007/s11786-014-0182-0},
+url={https://doi.org/10.1007/s11786-014-0182-0}
+}
+
+@Article{coqhammer,
+author={Czajka, {\L}ukasz
+and Kaliszyk, Cezary},
+title={Hammer for Coq: Automation for Dependent Type Theory},
+journal={Journal of Automated Reasoning},
+year={2018},
+month={Jun},
+day={01},
+volume={61},
+number={1},
+pages={423-453},
+abstract={Hammers provide most powerful general purpose automation for proof assistants based on HOL and set theory today. Despite the gaining popularity of the more advanced versions of type theory, such as those based on the Calculus of Inductive Constructions, the construction of hammers for such foundations has been hindered so far by the lack of translation and reconstruction components. In this paper, we present an architecture of a full hammer for dependent type theory together with its implementation for the Coq proof assistant. A key component of the hammer is a proposed translation from the Calculus of Inductive Constructions, with certain extensions introduced by Coq, to untyped first-order logic. The translation is ``sufficiently'' sound and complete to be of practical use for automated theorem provers. We also introduce a proof reconstruction mechanism based on an eauto-type algorithm combined with limited rewriting, congruence closure and some forward reasoning. The algorithm is able to re-prove in the Coq logic most of the theorems established by the ATPs. Together with machine-learning based selection of relevant premises this constitutes a full hammer system. The performance of the whole procedure is evaluated in a bootstrapping scenario emulating the development of the Coq standard library. For each theorem in the library only the previous theorems and proofs can be used. We show that 40.8{\%} of the theorems can be proved in a push-button mode in about 40 s of real time on a 8-CPU system.},
+issn={1573-0670},
+doi={10.1007/s10817-018-9458-4},
+url={https://doi.org/10.1007/s10817-018-9458-4}
+}
+
+@InProceedings{smtcoq,
+author="Armand, Michael
+and Faure, Germain
+and Gr{\'e}goire, Benjamin
+and Keller, Chantal
+and Th{\'e}ry, Laurent
+and Werner, Benjamin",
+editor="Jouannaud, Jean-Pierre
+and Shao, Zhong",
+title="A Modular Integration of SAT/SMT Solvers to Coq through Proof Witnesses",
+booktitle="Certified Programs and Proofs",
+year="2011",
+publisher="Springer Berlin Heidelberg",
+address="Berlin, Heidelberg",
+pages="135--150",
+abstract="We present a way to enjoy the power of SAT and SMT provers in Coq without compromising soundness. This requires these provers to return not only a yes/no answer, but also a proof witness that can be independently rechecked. We present such a checker, written and fully certified in Coq. It is conceived in a modular way, in order to tame the proofs' complexity and to be extendable. It can currently check witnesses from the SAT solver ZChaff and from the SMT solver veriT. Experiments highlight the efficiency of this checker. On top of it, new reflexive Coq tactics have been built that can decide a subset of Coq's logic by calling external provers and carefully checking their answers.",
+isbn="978-3-642-25379-9"
+}
+
+@InProceedings{smtisabelle,
+  author =	{Lachnitt, Hanna and Fleury, Mathias and Barbosa, Haniel and Jakpor, Jibiana and Andreotti, Bruno and Reynolds, Andrew and Schurr, Hans-J\"{o}rg and Barrett, Clark and Tinelli, Cesare},
+  title =	{{Improving the SMT Proof Reconstruction Pipeline in Isabelle/HOL}},
+  booktitle =	{16th International Conference on Interactive Theorem Proving (ITP 2025)},
+  pages =	{26:1--26:22},
+  series =	{Leibniz International Proceedings in Informatics (LIPIcs)},
+  ISBN =	{978-3-95977-396-6},
+  ISSN =	{1868-8969},
+  year =	{2025},
+  volume =	{352},
+  editor =	{Forster, Yannick and Keller, Chantal},
+  publisher =	{Schloss Dagstuhl -- Leibniz-Zentrum f{\"u}r Informatik},
+  address =	{Dagstuhl, Germany},
+  URL =		{https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ITP.2025.26},
+  URN =		{urn:nbn:de:0030-drops-246243},
+  doi =		{10.4230/LIPIcs.ITP.2025.26},
+  annote =	{Keywords: interactive theorem proving, proof assistants, Isabelle/HOL, SMT, certification, proof certificates, proof reconstruction, proof automation}
+}
+
+@inproceedings{leanauto,
+author = {Qian, Yicheng and Clune, Joshua and Barrett, Clark and Avigad, Jeremy},
+title = {Lean-Auto: An Interface Between Lean 4 and Automated Theorem Provers},
+year = {2025},
+isbn = {978-3-031-98681-9},
+publisher = {Springer-Verlag},
+address = {Berlin, Heidelberg},
+url = {https://doi.org/10.1007/978-3-031-98682-6_10},
+doi = {10.1007/978-3-031-98682-6_10},
+abstract = {Proof automation is crucial to large-scale formal mathematics and software/hardware verification projects in ITPs. Sophisticated tools called hammers have been developed to provide general-purpose proof automation in ITPs such as Coq and Isabelle, leveraging the power of ATPs. An important component of a hammer is the translation algorithm from the ITP’s logical system to the ATP’s logical system. In this paper, we propose a novel translation algorithm for ITPs based on dependent type theory. The algorithm is implemented in Lean 4 under the name Lean-auto. When combined with ATPs, Lean-auto provides general-purpose, ATP-based proof automation in Lean 4 for the first time. Soundness of the main translation procedure is guaranteed, and experimental results suggest that our algorithm is sufficiently complete to automate the proof of many problems that arise in practical uses of Lean 4. We also find that Lean-auto solves more problems than existing tools on Lean 4’s math library Mathlib4.},
+booktitle = {Computer Aided Verification: 37th International Conference, CAV 2025, Zagreb, Croatia, July 23-25, 2025, Proceedings, Part III},
+pages = {175–196},
+numpages = {22},
+keywords = {Proof Automation, Lean 4, Dependent Type Theory},
+location = {Zagreb, Croatia}
+}
+
+  
+@inproceedings{leanhammer,
+title={Premise Selection for a Lean Hammer},
+author={Thomas Zhu and Joshua Clune and Jeremy Avigad and Albert Q. Jiang and Sean Welleck},
+booktitle={The Fourteenth International Conference on Learning Representations},
+year={2026},
+url={https://openreview.net/forum?id=m04JJNeRK6}
+}
+
+@inproceedings{why3,
+  author = {Jean-Christophe Filli\^atre and Andrei Paskevich},
+  title = {Why3 --- Where Programs Meet Provers},
+  booktitle = {Proceedings of the 22nd European Symposium on Programming},
+  month = mar,
+  year = 2013,
+  volume = {7792},
+  series = {Lecture Notes in Computer Science},
+  publisher = {Springer},
+  editor = {Matthias Felleisen and Philippa Gardner},
+  pages = {125--128},
+  hal = {http://hal.inria.fr/hal-00789533},
+  topics = {team,lri},
+  keywords = {Why3},
+  type_publi = {icolcomlec},
+  x-equipes = {demons PROVAL},
+  x-type = {article},
+  x-support = {actes},
+  x-cle-support = {ESOP},
+  x-editorial-board = {yes},
+  x-international-audience = {yes}
+}
+
+@InProceedings{hammer-provers,
+  author =	{Desharnais, Martin and Vukmirovi\'{c}, Petar and Blanchette, Jasmin and Wenzel, Makarius},
+  title =	{{Seventeen Provers Under the Hammer}},
+  booktitle =	{13th International Conference on Interactive Theorem Proving (ITP 2022)},
+  pages =	{8:1--8:18},
+  series =	{Leibniz International Proceedings in Informatics (LIPIcs)},
+  ISBN =	{978-3-95977-252-5},
+  ISSN =	{1868-8969},
+  year =	{2022},
+  volume =	{237},
+  editor =	{Andronick, June and de Moura, Leonardo},
+  publisher =	{Schloss Dagstuhl -- Leibniz-Zentrum f{\"u}r Informatik},
+  address =	{Dagstuhl, Germany},
+  URL =		{https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ITP.2022.8},
+  URN =		{urn:nbn:de:0030-drops-167178},
+  doi =		{10.4230/LIPIcs.ITP.2022.8},
+  annote =	{Keywords: Automatic theorem proving, interactive theorem proving, proof assistants}
+}

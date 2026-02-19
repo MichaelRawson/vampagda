@@ -1,4 +1,71 @@
 \section{Related Work}
-\todo[inline]{That Waldmeister thing, Georg Struth, Katya's Hindley-Milner constructive inference, CoqHammer, the CAV/Lean hammer thing, Sledgehammer...}
+
+\todo[inline]{(For Michael): I am very much out of my comfort zone here,
+so I might be saying stupid things here, please check carefully and add
+more references}
+
+Sledgehammer for Isabelle/HOL established the canonical hammer architecture:
+select premises from the prover library, translate goals and premises to ATP
+formats, call external ATPs and SMT solvers, and reconstruct ATP results inside
+the prover so that the final proof is trusted~\cite{sledgehammer}. HOL(y)Hammer
+implements this architecture at scale, with extensive engineering and empirical
+work on premise selection and large‑benchmark evaluation~\cite{holyhammer}.
+Recent extensions integrate SMT support into Sledgehammer, further broadening
+its applicability~\cite{smtisabelle}.
+
+CoqHammer adapts the hammer paradigm to Rocq's calculus of inductive
+constructions: it translates Rocq goals to first‑order ATPs, employs heuristic
+and machine‑learned premise selection, and uses internal reconstruction
+procedures (often involving proof search) to obtain constructive
+proofs~\cite{coqhammer}. SMTCoq adopts a more conservative strategy by importing
+and checking SMT/SAT proofs inside Rocq, thereby providing strong trust guarantees
+at the cost of greater restriction on the back ends~\cite{smtcoq}. Both
+projects exemplify the substantial reconciliation machinery required when
+external tools assume classical reasoning but the host system is constructive.
+
+Work on Lean (notably Lean‑hammer and Lean‑auto) shows active efforts to bring
+ATP automation to contemporary proof assistants: these projects combine
+translation, premise selection and partial reconstruction, and investigate the
+trade‑off between lightweight translation layers and deeper kernel integration
+\cite{leanhammer,leanauto}.
+
+Why3 provides a practical intermediate layer: the WhyML language expresses
+specifications and verification conditions which are translated to a variety of
+back‑end provers (automated and interactive) and discharged automatically
+\cite{why3}. Why3 exemplifies a low‑invasion, multi‑backend approach that
+reduces the need for invasive changes to the host environment.
+
+There exists a large family of ATPs similar in usage to Vampire (for example,
+E, Z3, Leo‑III and Zipperposition). They differ in the logics and proof calculi
+they implement (ranging from first‑order logic with extensions to higher‑order
+logic) and in the search techniques they employ (SMT solving, superposition,
+tableau, paramodulation, etc.). Any of these systems can serve as a hammer back
+end; the principal engineering challenge is establishing sound, practical
+translations to and from the host prover. For surveys and in‑depth comparisons
+of ATPs and their capabilities see~\cite{hammer-provers}.
+
+Agda‑specific integrations with external provers are relatively scarce. The
+closest work is Agda–Waldmeister integration~\cite{struth-agda-atp}, which identifies
+a representable sub‑language, translates problems into the Waldmeister format
+and translates proofs back. Unlike our reflection‑based
+approach, that project encodes the sub‑language explicitly within Agda (giving
+it semantics and defining syntactic translations), which provides a precise
+specification of the fragment but imposes a substantial manual encoding burden
+on users and maintainers.
+
+Agda's built‑in automatic search (historically Agsy, rewritten in more recent
+versions) attempts to synthesise inhabitants for a goal type and is effective
+for simple cases, but it rarely suffices where non‑trivial composition of
+premises or sophisticated search is required.
+
+\todo[inline]{What about the use of Machine Learning to automate proofs,
+people are surely doing this, but I have no idea what's the state of the
+art}
+
+\todo[inline]{Katya's Hindley-Milner constructive inference --- I am not
+sure what is the reference here}
+
+\todo[inline]{We could say something about MizAR for Mizar, but this
+feels a bit too remote}
 
 
