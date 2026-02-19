@@ -1,60 +1,60 @@
 % TODO(artem) whoever going to get here first, split it into 
 %             appropriate files, or merge it in a single section.
 \section{Discussion and Future work}
-\label{sec:discussion}
-\todo[inline]{What is desired from automatically-generated Agda proofs? Explicit proof steps versus Agda niceties.}
 
-\todo[inline]{These are very raw thoughts that should help to structure
-this section.}
+\todo[inline]{(For Michael): Please have a careful read, and feel free to
+adjust to your liking.}
 
-\begin{itemize}
-\item Big step: we want to support a larger fragment, and there
-seem to be a way to do this.  If we know how to support data types
-with parameters, this means that we can translate indexed data types
-into parametrised data types with the use of propositional equality
-(Conor's descriptions or indexed containers), for proof-relevant stuff
-$(x : Nat)$ we want to synthesize a goal $\exists (x : Nat). \top$,
-which means that we should support anything that is first-order and
-does not use large eliminators (?).  We know that this is partially
-possible because of the CoqHammer work and their translation.
+The proofs produced by the current pipeline are correct but frequently verbose
+and difficult to read: they contain many generated function names with little
+semantic content, repeat definitions and include trivial bodies (for example,
+repeated occurrences of \texttt{refl}). We already apply some simplification
+during generation, but further work on a ``prettifier'' would substantially
+improve usability. A practical strategy is to devise heuristics that decide
+which intermediate steps to inline and which to present as named lemmas; the
+spectrum ranges from inlining nothing (preserving the raw reconstructed term)
+to inlining everything (yielding a fully expanded proof). Our aim is a sensible
+middle ground that produces proofs resembling those a human would write. At
+present our simplification exploits algebraic identities for propositional
+equality, such as \texttt{sym (sym x) = x}. When we extend support to other
+relations or to proof‑relevant constructions, it will probably be necessary to
+specify a separate collection of normalisation/beautification axioms distinct
+from those required for the proof itself.
 
-\item Smaller step: we want to support inductive proofs.  Translation
-to \vampire works already, but translation back is not supported yet,
-as the treatment of induction is non-trivial\todo{Michael can tell
-how exactly non-trivial}
+At present the pipeline requires manual invocation of Vampire and manual
+copying of the generated proof back into Agda. Agda's reflection API already
+exposes facilities such as \texttt{execTC} for running external commands and
+\texttt{checkFromStringTC} for parsing results, so full automation of these
+steps is feasible within the existing framework.
 
-\item Tighter automation (small): we would like to automate manual call
-to vampire and manual copying out of the generated proof.  We know
-that the reflection machinery contains execTC  to call external
-commands and checkFromStringTC to parse the input, so this should
-be possible.  We could also consider even tighter integration by
-redoing this work as an Agda plugin, so that we would have easier
-access to internals.
+Supporting Agda features such as records and parameterised modules exposed a
+number of technical issues, notably concerning name management in the
+reflection API and the correct encoding of parameterised types and fields. Some
+of these problems arise from idiosyncrasies in Agda's reflection naming and
+scoping conventions and have required work‑arounds; we reported one such issue
+as a bug to the Agda developers.
 
-\item Small: a number of technical issues when supporting records
-and parametrised modules, which is a little non-trivial.  Then we
-ran into a problem with names in reflection and filed a bug in Agda
-(whcih we don't give for anonymity reasons).
+Translation of inductive statements to Vampire is already achievable for most
+functions that operate on simple types, but reconstructing inductive proofs
+from Vampire back into Agda is substantially more intricate.
+\todo[inline]{(For Michael):
+please expand on the technical reasons why inductive proofs are difficult to
+reconstruct.}
 
-\item Big: prettifier for the generated proofs.  Currently proofs
-come out as a bunch of functions many of which have very little meaning,
-\eg{} they repeat definitions or have trivial bodies such as refl.
-We already do some simplification of the proofs when generating them;
-we could also consider defining a heuristics for defining which
-of the steps do we inline.  Extreme cases: do nothing; inline everything.
-Ideal case: a smart choice that delivers a proof that a human
-would write.  Question: if we are dealing with propositional equality,
-proof normalisation relies on the facts that (sym (sym x) = x), etc.
-When we are going to support other relations, maybe we should
-consider a separate set of axioms for proof normalisation/beautification?
+We aim to broaden the fragment of Agda that can be translated and
+reconstructed. In particular, supporting parameterised types and indexed
+families is important. It is common practice to translate inductive families
+into parameterised types together with propositional equalities for certain
+constructors; work on indexed containers and McBride's descriptions makes this
+idea precise. We also wish to support term synthesis for proof‑relevant types
+and predicates. For example, synthesising an inhabitant of type (x : Nat) can
+be reduced (roughly) to creating a Vampire goal \texttt{∃(x : Nat). ⊤}. Hence,
+most first‑order functions on inductive data types should be amenable to
+translation and reconstruction. CoqHammer and Lean‑auto demonstrate that
+similar translations are feasible; nevertheless, the exact encoding choices and
+reconstruction details remain to be finalised.
 
-\item Big: We can support more dependently-typed proof assistants,
-\eg{} Lean and Idris as both have reflection capabilities, and
-are close in underlying type theory.  If we learn how to extract
-their terms into \vampire-friendly form, we can reuse proof-conversion
-and replace agda code generator with a different code generator.
-Both of these tasks are straight-forward, as the most difficult
-part is to translate the vampire proof into constructive form.
-
-\end{itemize}
-
+The approach is not inherently Agda‑specific. Other dependently typed proof
+assistants with reflection capabilities (for example, Lean and Idris) could be
+supported by replacing the Agda extraction and code‑generation front end while
+reusing the Vampire translation and the proof‑conversion machinery.
