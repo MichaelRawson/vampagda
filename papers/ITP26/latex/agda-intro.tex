@@ -1,5 +1,4 @@
 \subsection{\label{sec:agda-intro}The Agda Proof Assistant}
-
 \begin{code}[hide]%
 \>[0]\AgdaComment{--\ module\ papers.ITP26.agda-intro\ where}\<%
 \\
@@ -193,14 +192,6 @@ indexed by a \AF{Tree} and represents all valid paths in the given tree:
 \end{code}
 }
 \end{mathpar}
-The \AF{Path} type is \emph{indexed} by \AD{Tree} and represents all valid paths in the
-tree supplied as an argument.  It has three constructors: \AC{done},
-signalling termination at the tree \AB{t}; and \AC{left} and \AC{right},
-which descend into the left or right sub‑tree respectively, provided that
-such sub‑trees exist.  As illustrated by the \AF{length} function, one can
-compute over indexed data types using pattern matching in the same manner
-as with ordinary algebraic data types.
-=======
 \AD{Path} has three constructors that constrain the shape of its index:
 \AC{done}, which signals termination at the tree \AB{t}; and \AC{left} and
 \AC{right}, which descend into the left or right subtree respectively,
@@ -209,7 +200,6 @@ types for the quantified variables; arguments in braces are implicit and
 are not supplied during application or pattern matching.  The dependent
 function \AF{length} computes over \AF{Path} values in the same manner as
 over ordinary algebraic data types.
->>>>>>> 49e7963 (Section 2.1 brushed.)
 
 Under Curry–Howard, dependent types such as \AF{Path} correspond to
 predicates: the predicate holds precisely when the corresponding type is

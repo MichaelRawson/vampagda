@@ -1,5 +1,4 @@
 \subsection{\label{sec:agda-intro}The Agda Proof Assistant}
-
 \begin{code}[hide]
 -- module papers.ITP26.agda-intro where
 module _ where
