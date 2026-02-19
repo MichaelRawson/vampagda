@@ -1,30 +1,28 @@
 \subsection{\label{sec:agda-intro}The Agda Proof Assistant}
 
 \begin{code}[hide]
+-- module papers.ITP26.agda-intro where
 module _ where
 module Intro where
   open import Data.Nat hiding (_<_)
   open import Data.Unit
 \end{code}
 
-% What Agda is and its logic
-\noindent
-Agda is a dependently‑typed functional programming language: it possesses
-inductive families, which are comparable to Haskell’s GADTs, but whose
-indices may be values as well as types.
-Agda is also a proof assistant: it provides an interactive environment for
-writing and checking formal proofs.  The system is based on intuitionistic
-type theory, a foundational framework for constructive mathematics
-developed by Per Martin‑L\"of.  It shares many characteristics with other
-dependently‑typed proof assistants such as Rocq, Idris, or Lean.
+Agda is both a dependently typed functional programming language and a
+proof assistant, offering an interactive environment for writing and
+checking formal proofs.  It provides inductive families, analogous to
+Haskell's GADTs, but with indices that may be values as well as types.
+The system is founded on intuitionistic type theory, a framework for
+constructive mathematics developed by Per Martin‑L\"of.  It shares many
+characteristics with other dependently typed proof assistants such as
+Coq, Idris and Lean.  The following is a concise overview of the
+constructs necessary for the remainder of the paper; accessible
+introductions are available online.\footnote{See \url{https://agda.readthedocs.io/en/latest/getting-started/tutorial-list.html}.}
 
-% Algebraic data types
-As an example of an algebraic data type, consider a type of binary trees,
-\AD{Tree}, which has two constructors: \AC{leaf}, which takes no arguments,
-and \AC{node}, which takes two arguments, both of type \AF{Tree}.  Functions
-on such data types can be defined recursively; for instance, the function
-\AF{size} is defined by pattern matching on the constructors.
-
+We begin with a simple algebraic data type: binary trees, \AD{Tree}, with
+two constructors.  \AC{leaf} takes no arguments, while \AC{node} takes two
+arguments, both of type \AF{Tree}.  Functions on such data types are
+typically defined by recursion and pattern matching; for example:
 \begin{mathpar}
 \codeblock{\begin{code}
   data Tree : Set where
@@ -40,7 +38,13 @@ on such data types can be defined recursively; for instance, the function
 \end{code}
 }
 \end{mathpar}
-The true expressive power of Agda emerges when one defines dependent types.
+Under the Curry–Howard correspondence one may view \AF{Tree} as a
+primitive proposition whose values are its proofs; in our translation,
+however, such simple data types will correspond to terms rather than to
+logical propositions.
+
+The key feature of Agda is dependent types.  The following \AF{Path} type is
+indexed by a \AF{Tree} and represents all valid paths in the given tree:
 \begin{mathpar}
 \codeblock{\begin{code}
   data Path : Tree → Set where
@@ -58,67 +62,59 @@ The true expressive power of Agda emerges when one defines dependent types.
 \end{code}
 }
 \end{mathpar}
-The \AF{Path} type is \emph{indexed} by \AD{Tree} and represents all valid paths in the
-tree supplied as an argument.  It has three constructors: \AC{done},
-signalling termination at the tree \AB{t}; and \AC{left} and \AC{right},
-which descend into the left or right sub‑tree respectively, provided that
-such sub‑trees exist.  As illustrated by the \AF{length} function, one can
-compute over indexed data types using pattern matching in the same manner
-as with ordinary algebraic data types.
+\AD{Path} has three constructors that constrain the shape of its index:
+\AC{done}, which signals termination at the tree \AB{t}; and \AC{left} and
+\AC{right}, which descend into the left or right subtree respectively,
+when such subtrees exist.  The quantifier ∀ allows omission of explicit
+types for the quantified variables; arguments in braces are implicit and
+are not supplied during application or pattern matching.  The dependent
+function \AF{length} computes over \AF{Path} values in the same manner as
+over ordinary algebraic data types.
 
-% Needs work
-Following the Curry–Howard correspondence, logical specifications can be
-expressed as dependent types: a logical formula corresponds to a type, a
-proof corresponds to a term inhabiting that type, and the formula is true
-precisely when such a term exists.  A subtle point arises for predicates:
-when a predicate is a proposition (\ie{} it has at most one inhabitant), the
-logical proof and the Agda program are directly interchangeable.  For
-example, consider the propositional predicates \AD{IsEven} and
-\AD{\_<\_} defined below.
+Under Curry–Howard, dependent types such as \AF{Path} correspond to
+predicates: the predicate holds precisely when the corresponding type is
+inhabited.  A noteworthy distinction is that some Agda predicates are
+proof‑relevant (they may have many distinct inhabitants), whereas logical
+propositions are typically proof‑irrelevant.  Consequently, types like
+\AF{Path} admit multiple inhabitants that a function such as \AF{length}
+may distinguish; this behaviour has no exact analogue in traditional
+predicate logic.
+
+When a predicate is propositional (that is, it has at most one
+inhabitant), the logical proof and the Agda programme are interchangeable.
+We confine our attention in this work to such propositions.  As an
+example, consider \AD{IsEven} and propositional equality:
 \begin{mathpar}
 \codeblock{\begin{code}
   data IsEven : ℕ → Set where
     zero  : IsEven 0
-    suc   : {n : ℕ}
-          → IsEven n → IsEven (2 + n)
+    suc   : ∀ {n} → IsEven n → IsEven (2 + n)
 \end{code}
 }
 \and
 \codeblock{\begin{code}
-  data _<_ : ℕ → ℕ → Set where
-    zero  : {n : ℕ}    → 0 < suc n
-    suc   : {m n : ℕ}
-          → m < n → (1 + m) < (1 + n)
+  data _≡_ {A : Set} (x : A) : A → Set
+   where
+    refl : x ≡ x
 \end{code}
 }
 \end{mathpar}
-To incorporate equality into predicate logic we employ the familiar
-definition
-\begin{code}
-  data _≡_ {A : Set} (x : A) : A → Set where
-    refl : x ≡ x
-\end{code}
-which asserts that two terms are equal when they reduce to the same
-normal form.  In this way we obtain an interpretation of predicate logic
-with equality.
-Note that for proof‑relevant Agda predicates such as \AF{Path}, there is no
-exact analogue on the logical side of the correspondence.
-% While such predicates can sometimes be handled, it is clear that automated theorem provers such as Vampire are unable to support them in full generality.
-% MR: it's not *clear* to me. In fact the whole thing seems a bit fuzzy:
-% I could imagine encodings get you a long way, perhaps all the way with enough effort - but then, is it what we asked for in the first place?
+The type \AD{\_≡\_} asserts that two terms are equal when they reduce to
+the same normal form; we translate this type as logical equality.
 
-% Reflection Mechanism
-One important feature that we shall exploit in this work is Agda’s
-reflection mechanism: the ability to obtain a syntactic representation of
-internal terms, analogous to quotation in Lisp.
-Reflection was originally introduced to facilitate proof automation,
-as Agda does not provide a separate tactic language like Rocq or Lean,
-The typical workflow is to reflect the type of the term to be constructed,
-apply an algorithm that builds an abstract syntax tree (AST) for the term,
-and finally unquote the AST back into an Agda term.  The concluding
-unquotation triggers type‑checking, guaranteeing that only well‑typed
-objects can be produced.
-Consider the following illustration:
+Finally, Agda provides a reflection mechanism, which yields a syntactic
+representation (an abstract syntax tree) of internal terms --- a facility
+analogous to quotation in Lisp.  Reflection was introduced to support
+proof automation.  Since Agda lacks a separate tactic language, as found
+in Rocq or Lean, reflection permits tactics to be implemented directly in
+Agda.  One can quote a term to obtain its AST, manipulate the AST as
+required, and then unquote the AST to produce an Agda term; the ensuing
+unquotation invokes type checking, thereby ensuring that only well‑typed
+terms are constructed.  The sequel illustrates how reflection is used to
+construct a function \AF{foo} from an AST so that it coincides exactly
+with a specified reference definition \AF{foo′}.
+\vskip 5pt % this is evil but the times are hard
+\noindent
 \begin{code}[hide]
 module R where
   open import Data.Nat
@@ -129,30 +125,37 @@ module R where
   open Clause
   open Pattern
 \end{code}
-\begin{mathpar}
 \codeblock{\begin{code}
   pattern `ℕ        = def (quote ℕ) []
   pattern `zero     = con (quote zero) []
+\end{code}
+}
+%\and
+\codeblock{\begin{code}
   pattern `suc x    = con (quote suc) (vArg x ∷ [])
   pattern _`+_ x y  = def (quote _+_) (vArg x ∷ vArg y ∷ [])
 \end{code}
 }
-\and
+
+We first define four \AK{patterns}, which resemble function definitions
+but may be used within pattern‑matching expressions, and then use them to
+construct the AST shown below:
+\vskip 5pt % yeah, this is evil too
+%\and
 \codeblock{\begin{code}
   foo : ℕ → ℕ
   unquoteDef foo = defineFun foo 
      ( clause [] (vArg `zero ∷ []) `zero
-     ∷ clause (("x" , vArg `ℕ) ∷ [])
-               (vArg (`suc (var 0)) ∷ [])
-               (var 0 [] `+ var 0 []) ∷ [] )
+     ∷ clause (("x" , vArg `ℕ) ∷ []) (vArg (`suc (var 0)) ∷ [])
+                                     (var 0 [] `+ var 0 []) ∷ [] )
 \end{code}
 }
-\and
+%\and
 \codeblock{\begin{code}
   foo′ : ℕ → ℕ
   foo′ zero    = zero
   foo′ (suc x) = x + x
 \end{code}
 }
-\end{mathpar}
-\todo[inline]{Feels like you meant to say something here?}
+%\end{mathpar}
+%\todo[inline]{Feels like you meant to say something here?}

@@ -1,6 +1,8 @@
 \subsection{\label{sec:agda-intro}The Agda Proof Assistant}
 
 \begin{code}[hide]%
+\>[0]\AgdaComment{--\ module\ papers.ITP26.agda-intro\ where}\<%
+\\
 \>[0]\AgdaKeyword{module}\AgdaSpace{}%
 \AgdaModule{\AgdaUnderscore{}}\AgdaSpace{}%
 \AgdaKeyword{where}\<%
@@ -22,28 +24,21 @@
 \AgdaModule{Data.Unit}\<%
 \end{code}
 
-\todo[inline]{Agda and its logic, existing automation}
+Agda is both a dependently typed functional programming language and a
+proof assistant, offering an interactive environment for writing and
+checking formal proofs.  It provides inductive families, analogous to
+Haskell's GADTs, but with indices that may be values as well as types.
+The system is founded on intuitionistic type theory, a framework for
+constructive mathematics developed by Per Martin‑L\"of.  It shares many
+characteristics with other dependently typed proof assistants such as
+Coq, Idris and Lean.  The following is a concise overview of the
+constructs necessary for the remainder of the paper; accessible
+introductions are available online.\footnote{See \url{https://agda.readthedocs.io/en/latest/getting-started/tutorial-list.html}.}
 
-% What Agda is and its logic
-
-Agda is a dependently‑typed functional programming language: it possesses
-inductive families, which are comparable to Haskell’s GADTs, but whose
-indices may be values as well as types. 
-
-Agda is also a proof assistant: it provides an interactive environment for
-writing and checking formal proofs.  The system is based on intuitionistic
-type theory, a foundational framework for constructive mathematics
-developed by Per Martin‑L\"of.  It shares many characteristics with other
-dependently‑typed proof assistants such as Rocq, Idris, or Lean.
-
-% Algebraic data types
- 
-As an example of an algebraic data type, consider a type of binary trees,
-\AD{Tree}, which has two constructors: \AC{leaf}, which takes no arguments,
-and \AC{node}, which takes two arguments, both of type \AF{Tree}.  Functions
-on such data types can be defined recursively; for instance, the function
-\AF{size} is defined by pattern matching on the constructors.
-
+We begin with a simple algebraic data type: binary trees, \AD{Tree}, with
+two constructors.  \AC{leaf} takes no arguments, while \AC{node} takes two
+arguments, both of type \AF{Tree}.  Functions on such data types are
+typically defined by recursion and pattern matching; for example:
 \begin{mathpar}
 \codeblock{\begin{code}%
 %
@@ -99,10 +94,13 @@ on such data types can be defined recursively; for instance, the function
 \end{code}
 }
 \end{mathpar}
+Under the Curry–Howard correspondence one may view \AF{Tree} as a
+primitive proposition whose values are its proofs; in our translation,
+however, such simple data types will correspond to terms rather than to
+logical propositions.
 
-The true expressive power of Agda emerges when one defines dependent
-types, such as the \AF{Path} type shown below.
-
+The key feature of Agda is dependent types.  The following \AF{Path} type is
+indexed by a \AF{Tree} and represents all valid paths in the given tree:
 \begin{mathpar}
 \codeblock{\begin{code}%
 %
@@ -195,25 +193,28 @@ types, such as the \AF{Path} type shown below.
 \end{code}
 }
 \end{mathpar}
+\AD{Path} has three constructors that constrain the shape of its index:
+\AC{done}, which signals termination at the tree \AB{t}; and \AC{left} and
+\AC{right}, which descend into the left or right subtree respectively,
+when such subtrees exist.  The quantifier ∀ allows omission of explicit
+types for the quantified variables; arguments in braces are implicit and
+are not supplied during application or pattern matching.  The dependent
+function \AF{length} computes over \AF{Path} values in the same manner as
+over ordinary algebraic data types.
 
-The type is *indexed* by \AD{Tree} and represents all valid paths in the
-tree supplied as an argument.  It has three constructors: \AC{done},
-signalling termination at the tree \AB{t}; and \AC{left} and \AC{right},
-which descend into the left or right sub‑tree respectively, provided that
-such sub‑trees exist.  As illustrated by the \AF{length} function, one can
-compute over indexed data types using pattern matching in the same manner
-as with ordinary algebraic data types.
+Under Curry–Howard, dependent types such as \AF{Path} correspond to
+predicates: the predicate holds precisely when the corresponding type is
+inhabited.  A noteworthy distinction is that some Agda predicates are
+proof‑relevant (they may have many distinct inhabitants), whereas logical
+propositions are typically proof‑irrelevant.  Consequently, types like
+\AF{Path} admit multiple inhabitants that a function such as \AF{length}
+may distinguish; this behaviour has no exact analogue in traditional
+predicate logic.
 
-% Needs work
-Following the Curry–Howard correspondence, logical specifications can be
-expressed as dependent types: a logical formula corresponds to a type, a
-proof corresponds to a term inhabiting that type, and the formula is true
-precisely when such a term exists.  A subtle point arises for predicates:
-when a predicate is a proposition (\ie{} it has at most one inhabitant), the
-logical proof and the Agda program are directly interchangeable.  For
-example, consider the propositional predicates \AD{IsEven} and
-\AD{\_<\_} defined below.
-
+When a predicate is propositional (that is, it has at most one
+inhabitant), the logical proof and the Agda programme are interchangeable.
+We confine our attention in this work to such propositions.  As an
+example, consider \AD{IsEven} and propositional equality:
 \begin{mathpar}
 \codeblock{\begin{code}%
 %
@@ -234,9 +235,8 @@ example, consider the propositional predicates \AD{IsEven} and
 %
 \>[4]\AgdaInductiveConstructor{suc}%
 \>[10]\AgdaSymbol{:}\AgdaSpace{}%
-\AgdaSymbol{\{}\AgdaBound{n}\AgdaSpace{}%
-\AgdaSymbol{:}\AgdaSpace{}%
-\AgdaDatatype{ℕ}\AgdaSymbol{\}}\AgdaSpace{}%
+\AgdaSymbol{∀}\AgdaSpace{}%
+\AgdaSymbol{\{}\AgdaBound{n}\AgdaSymbol{\}}\AgdaSpace{}%
 \AgdaSymbol{→}\AgdaSpace{}%
 \AgdaDatatype{IsEven}\AgdaSpace{}%
 \AgdaBound{n}\AgdaSpace{}%
@@ -251,56 +251,6 @@ example, consider the propositional predicates \AD{IsEven} and
 \codeblock{\begin{code}%
 %
 \>[2]\AgdaKeyword{data}\AgdaSpace{}%
-\AgdaOperator{\AgdaDatatype{\AgdaUnderscore{}<\AgdaUnderscore{}}}\AgdaSpace{}%
-\AgdaSymbol{:}\AgdaSpace{}%
-\AgdaDatatype{ℕ}\AgdaSpace{}%
-\AgdaSymbol{→}\AgdaSpace{}%
-\AgdaDatatype{ℕ}\AgdaSpace{}%
-\AgdaSymbol{→}\AgdaSpace{}%
-\AgdaPrimitive{Set}\AgdaSpace{}%
-\AgdaKeyword{where}\<%
-\\
-\>[2][@{}l@{\AgdaIndent{0}}]%
-\>[4]\AgdaInductiveConstructor{zero}%
-\>[10]\AgdaSymbol{:}\AgdaSpace{}%
-\AgdaSymbol{\{}\AgdaBound{n}\AgdaSpace{}%
-\AgdaSymbol{:}\AgdaSpace{}%
-\AgdaDatatype{ℕ}\AgdaSymbol{\}}%
-\>[23]\AgdaSymbol{→}\AgdaSpace{}%
-\AgdaNumber{0}\AgdaSpace{}%
-\AgdaOperator{\AgdaDatatype{<}}\AgdaSpace{}%
-\AgdaInductiveConstructor{suc}\AgdaSpace{}%
-\AgdaBound{n}\<%
-\\
-%
-\>[4]\AgdaInductiveConstructor{suc}%
-\>[10]\AgdaSymbol{:}\AgdaSpace{}%
-\AgdaSymbol{\{}\AgdaBound{m}\AgdaSpace{}%
-\AgdaBound{n}\AgdaSpace{}%
-\AgdaSymbol{:}\AgdaSpace{}%
-\AgdaDatatype{ℕ}\AgdaSymbol{\}}%
-\>[23]\AgdaSymbol{→}\AgdaSpace{}%
-\AgdaBound{m}\AgdaSpace{}%
-\AgdaOperator{\AgdaDatatype{<}}\AgdaSpace{}%
-\AgdaBound{n}\AgdaSpace{}%
-\AgdaSymbol{→}\AgdaSpace{}%
-\AgdaSymbol{(}\AgdaNumber{1}\AgdaSpace{}%
-\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
-\AgdaBound{m}\AgdaSymbol{)}\AgdaSpace{}%
-\AgdaOperator{\AgdaDatatype{<}}\AgdaSpace{}%
-\AgdaSymbol{(}\AgdaNumber{1}\AgdaSpace{}%
-\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
-\AgdaBound{n}\AgdaSymbol{)}\<%
-\end{code}
-}
-\end{mathpar}
-
-To incorporate equality into predicate logic we employ the familiar
-definition
-
-\begin{code}%
-%
-\>[2]\AgdaKeyword{data}\AgdaSpace{}%
 \AgdaOperator{\AgdaDatatype{\AgdaUnderscore{}≡\AgdaUnderscore{}}}\AgdaSpace{}%
 \AgdaSymbol{\{}\AgdaBound{A}\AgdaSpace{}%
 \AgdaSymbol{:}\AgdaSpace{}%
@@ -311,42 +261,36 @@ definition
 \AgdaSymbol{:}\AgdaSpace{}%
 \AgdaBound{A}\AgdaSpace{}%
 \AgdaSymbol{→}\AgdaSpace{}%
-\AgdaPrimitive{Set}\AgdaSpace{}%
-\AgdaKeyword{where}\<%
+\AgdaPrimitive{Set}\<%
 \\
 \>[2][@{}l@{\AgdaIndent{0}}]%
+\>[3]\AgdaKeyword{where}\<%
+\\
+\>[3][@{}l@{\AgdaIndent{0}}]%
 \>[4]\AgdaInductiveConstructor{refl}\AgdaSpace{}%
 \AgdaSymbol{:}\AgdaSpace{}%
 \AgdaBound{x}\AgdaSpace{}%
 \AgdaOperator{\AgdaDatatype{≡}}\AgdaSpace{}%
 \AgdaBound{x}\<%
 \end{code}
+}
+\end{mathpar}
+The type \AD{\_≡\_} asserts that two terms are equal when they reduce to
+the same normal form; we translate this type as logical equality.
 
-which asserts that two terms are equal when they reduce to the same
-normal form.  In this way we obtain an interpretation of predicate logic
-with equality.
-
-Note that for proof‑relevant Agda predicates such as \AF{Path}, there is no
-exact analogue on the logical side of the correspondence.  While such
-predicates can sometimes be handled, it is clear that automated theorem
-provers such as Vampire are unable to support them in full generality.
-
-% Reflection Mechanism
-
-One important feature that we shall exploit in this work is Agda’s
-reflection mechanism—the ability to obtain a syntactic representation of
-any internal term, analogous to the ``quote/unquote’’ facility in Lisp.
-Reflection was originally introduced to facilitate proof automation.
-Because Agda does not provide a separate tactic language like Rocq or Lean,
-reflection enables the implementation of tactics directly within Agda.
-The typical workflow is to reflect the type of the term to be constructed,
-apply an algorithm that builds an abstract syntax tree (AST) for the term,
-and finally unquote the AST back into an Agda term.  The concluding
-unquotation triggers type‑checking, guaranteeing that only well‑typed
-objects can be produced.
-
-Consider the following illustration:
-
+Finally, Agda provides a reflection mechanism, which yields a syntactic
+representation (an abstract syntax tree) of internal terms --- a facility
+analogous to quotation in Lisp.  Reflection was introduced to support
+proof automation.  Since Agda lacks a separate tactic language, as found
+in Rocq or Lean, reflection permits tactics to be implemented directly in
+Agda.  One can quote a term to obtain its AST, manipulate the AST as
+required, and then unquote the AST to produce an Agda term; the ensuing
+unquotation invokes type checking, thereby ensuring that only well‑typed
+terms are constructed.  The sequel illustrates how reflection is used to
+construct a function \AF{foo} from an AST so that it coincides exactly
+with a specified reference definition \AF{foo′}.
+\vskip 5pt % this is evil but the times are hard
+\noindent
 \begin{code}[hide]%
 \>[0]\AgdaKeyword{module}\AgdaSpace{}%
 \AgdaModule{R}\AgdaSpace{}%
@@ -385,8 +329,6 @@ Consider the following illustration:
 \>[2]\AgdaKeyword{open}\AgdaSpace{}%
 \AgdaModule{Pattern}\<%
 \end{code}
-
-\begin{mathpar}
 \codeblock{\begin{code}%
 %
 \>[2]\AgdaKeyword{pattern}\AgdaSpace{}%
@@ -405,7 +347,10 @@ Consider the following illustration:
 \AgdaSymbol{(}\AgdaKeyword{quote}\AgdaSpace{}%
 \AgdaInductiveConstructor{zero}\AgdaSymbol{)}\AgdaSpace{}%
 \AgdaInductiveConstructor{[]}\<%
-\\
+\end{code}
+}
+%\and
+\codeblock{\begin{code}%
 %
 \>[2]\AgdaKeyword{pattern}\AgdaSpace{}%
 \AgdaInductiveConstructor{`suc}\AgdaSpace{}%
@@ -437,7 +382,12 @@ Consider the following illustration:
 \AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
 \end{code}
 }
-\and
+
+We first define four \AK{patterns}, which resemble function definitions
+but may be used within pattern‑matching expressions, and then use them to
+construct the AST shown below:
+\vskip 5pt % yeah, this is evil too
+%\and
 \codeblock{\begin{code}%
 %
 \>[2]\AgdaFunction{foo}\AgdaSpace{}%
@@ -465,24 +415,22 @@ Consider the following illustration:
 \\
 %
 \>[5]\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
-\AgdaInductiveConstructor{clause}%
-\>[215I]\AgdaSymbol{((}\AgdaString{"x"}\AgdaSpace{}%
+\AgdaInductiveConstructor{clause}\AgdaSpace{}%
+\AgdaSymbol{((}\AgdaString{"x"}\AgdaSpace{}%
 \AgdaOperator{\AgdaInductiveConstructor{,}}\AgdaSpace{}%
 \AgdaInductiveConstructor{vArg}\AgdaSpace{}%
 \AgdaInductiveConstructor{`ℕ}\AgdaSymbol{)}\AgdaSpace{}%
 \AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
-\AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
-\\
-\>[215I][@{}l@{\AgdaIndent{0}}]%
-\>[15]\AgdaSymbol{(}\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSymbol{)}%
+\>[189I]\AgdaSymbol{(}\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
 \AgdaSymbol{(}\AgdaInductiveConstructor{`suc}\AgdaSpace{}%
 \AgdaSymbol{(}\AgdaInductiveConstructor{var}\AgdaSpace{}%
 \AgdaNumber{0}\AgdaSymbol{))}\AgdaSpace{}%
 \AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
 \AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
 \\
-%
-\>[15]\AgdaSymbol{(}\AgdaInductiveConstructor{var}\AgdaSpace{}%
+\>[.][@{}l@{}]\<[189I]%
+\>[37]\AgdaSymbol{(}\AgdaInductiveConstructor{var}\AgdaSpace{}%
 \AgdaNumber{0}\AgdaSpace{}%
 \AgdaInductiveConstructor{[]}\AgdaSpace{}%
 \AgdaOperator{\AgdaInductiveConstructor{`+}}\AgdaSpace{}%
@@ -494,7 +442,7 @@ Consider the following illustration:
 \AgdaSymbol{)}\<%
 \end{code}
 }
-\and
+%\and
 \codeblock{\begin{code}%
 %
 \>[2]\AgdaFunction{foo′}\AgdaSpace{}%
@@ -519,6 +467,5 @@ Consider the following illustration:
 \AgdaBound{x}\<%
 \end{code}
 }
-\end{mathpar}
-
-
+%\end{mathpar}
+%\todo[inline]{Feels like you meant to say something here?}
