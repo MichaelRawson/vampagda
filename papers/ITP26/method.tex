@@ -150,7 +150,7 @@ Corresponding with the Horn inference rules above:
 \begin{mathpar}
 \inferrule[Resolution]
 {t_1 : C \to P \\ t_2 : P \to D \to Q}
-{\left(\lambda cd.~t_2~\left(t_1~x~c\right)~d\right) : C \to D \to Q}\and
+{\left(\lambda cd.~t_2~\left(t_1~c\right)~d\right) : C \to D \to Q}\and
 \inferrule[Factoring]{t : P \to P \to C \to Q}
 {\left(\lambda pc.~t~p~p~c\right) : P \to C \to Q}\and
 \inferrule[Equality Factoring]{t : s = s \to C \to P}

@@ -14,7 +14,7 @@ Haskell's GADTs, but with indices that may be values as well as types.
 The system is founded on intuitionistic type theory, a framework for
 constructive mathematics developed by Per Martin‑L\"of.  It shares many
 characteristics with other dependently typed proof assistants such as
-Coq, Idris and Lean.  The following is a concise overview of the
+Rocq, Idris and Lean.  The following is a concise overview of the
 constructs necessary for the remainder of the paper; accessible
 introductions are available online.\footnote{See \url{https://agda.readthedocs.io/en/latest/getting-started/tutorial-list.html}.}
 
