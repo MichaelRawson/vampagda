@@ -39,7 +39,7 @@ Finally we employ our system to confirm that this encoding satisfies the
 required properties.
 
 We begin by declaring the interface that captures the algebraic operations and
-their associated laws.  The module Interface introduces a carrier set \AF{F}
+their associated laws.  The interface consists of a carrier set \AF{F}
 together with addition, negation, multiplication, distinguished constants
 \AF{𝟘ᶠ} and \AF{𝟙ᶠ}, and a primitive for roots of unity, \AF{-ωᶠ}.  The latter
 denotes the primitive $n$-th root of

@@ -1,8 +1,31 @@
 \section{Conclusions}
-The approach is not inherently Agda‑specific. Other dependently typed proof
-assistants with reflection capabilities (for example, Lean and Idris) could be
-supported by replacing the Agda extraction and code‑generation front end while
-reusing the Vampire translation and the proof‑conversion machinery.
+% The approach is not inherently Agda‑specific. Other dependently typed proof
+% assistants with reflection capabilities (for example, Lean and Idris) could be
+% supported by replacing the Agda extraction and code‑generation front end while
+% reusing the Vampire translation and the proof‑conversion machinery.
+% 
+% \todo[inline]{Mention that it's not \vampire specific either.}
+% \todo[inline]{Brag that we did the hardest possible pair of ITP/ATP: no tactics in Agda, \vampire is a maximalist ATP.}
 
-\todo[inline]{Mention that it's not \vampire specific either.}
-\todo[inline]{Brag that we did the hardest possible pair of ITP/ATP: no tactics in Agda, \vampire is a maximalist ATP.}
+We have demonstrated a lightweight integration of Agda with the automated
+theorem prover Vampire that yields substantial proof‑automation for tedious
+goals while preserving the trusted‑core guarantees of an interactive theorem
+prover. By harnessing Agda's reflection facilities to emit Vampire problems and
+by reconstructing Vampire's proofs in Agda through a compact Prolog‑based
+engine, the workflow mirrors the ``hammer'' paradigm without demanding invasive
+modifications to either system. Crucially, the approach is not intrinsically
+tied to Agda: any dependently‑typed assistant that offers reflective extraction
+(\eg{} Lean or Idris) could replace the Agda front‑end whilst reusing the same
+Vampire translation and proof‑conversion machinery. Likewise, the method is not
+Vampire‑specific; with a little translation effort alternative ATPs can be used,
+allowing the framework to benefit from future advances in automated reasoning.
+
+Our prototype tackles a challenging ITP/ATP pairing: Agda
+provides virtually no built‑in tactics, and Vampire represents a maximalist ATP
+with a rich inference repertoire. Yet the system discharges non‑trivial
+lemmas---such as those concerning roots-of-unity properties---in minutes,
+cutting development effort from days to seconds. These
+findings indicate that a carefully chosen fragment of dependent type theory can
+serve as a robust bridge between interactive and automated provers, and invite
+further exploration of richer fragments, tighter ATP integration, and broader
+applicability across dependently‑typed languages.
