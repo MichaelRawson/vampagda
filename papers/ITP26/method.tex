@@ -20,7 +20,7 @@ This leads us to another observation.
 Furthermore, \vampire's Horn proofs remain valid if goal clauses $C \to \bot$ are systematically replaced with $C \to G$, for some ground $G$.
 \end{tcolorbox}
 \noindent
-This allows us to transform the proof mechanically replacing occurrences of $\bot$ with $G$.
+This allows us to transform the proof mechanically, replacing occurrences of $\bot$ with $G$.
 The result is a classical proof showing $\Gamma, (G \to G) \vdash G$, but $G \to G$ is trivial and we obtain $\Gamma \vdash G$ immediately.
 But we still require a constructive proof.
 \begin{tcolorbox}
@@ -194,7 +194,7 @@ In the rare event that this still fails, a hole is left for the user to fill.
 
 
 \vampire also has more inferences than we admitted earlier: at the time of writing it has around 200 (!).
-This was not a concern in practice: many relate to inputs like arithmetic outside of the fragment we consider here; some relate to translation into clause normal form, unnecessary here and some are special cases of the core calculus and can be dealt with as such.
+This was not a concern in practice: many relate to inputs like arithmetic outside of the fragment we consider here; some relate to translation into clause normal form, unnecessary here; and some are special cases of the core calculus and can be dealt with as such.
 We must only handle the remainder, which turn out to be straightforward.
 \vampire likes to introduce and eliminate definitions for terms as it sees fit, and we must go along with it.
 Introducing definitions is easy, for they simply become Agda definitions.

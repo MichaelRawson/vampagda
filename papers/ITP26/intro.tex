@@ -12,7 +12,7 @@ practice many of these obligations are routine rather than mathematically deep
 --- for example, proving that two constructions in a particular encoding are
 isomorphic or share a simple property --- yet they are nevertheless
 labour‑intensive. Consequently, effective proof automation is essential for the
-practical adoption of dependently typed systems.
+practical adoption of dependently-typed systems.
 
 Proof automation in interactive theorem provers (ITPs) is a longstanding and
 difficult research problem. Most proof assistants provide tactic languages to
@@ -26,15 +26,15 @@ Typical internal procedures are significantly weaker than the state of the art i
 Practical ``hammer'' systems such as Isabelle's Sledgehammer or CoqHammer
 use an external ATP to find an initial proof, then use that proof as a ``hint''
 to reconstruct another proof using internal certified procedures.
-The hint could be merely the premises actually required to prove a goal,
+The hint could be merely the premises required to prove a goal,
 or using intermediate steps from the untrusted proof.
 Sledgehammer works particularly well because the internal prover \emph{metis}
-is relatively strong, and because Isabelle's logic is similar to that of ATPs.
+is relatively strong, and because Isabelle/HOL's logic is similar to that of ATPs.
 Dependently-typed systems do not enjoy these advantages.
 
 Here we pursue a deliberately lightweight variant of this approach,
 playing to the strengths of existing systems.
-We identify a useful fragment of a dependently typed language that
+We identify a useful fragment of a dependently-typed language that
 can be translated straightforwardly to an ATP \emph{and vice-versa},
 and produce a concise, verifiable round‑trip translation:
 (i) translate a goal and the necessary lemmas into the ATP;
@@ -49,7 +49,7 @@ Concretely, we integrate Agda --- based on Martin‑Löf type theory --- with
 \vampire, a leading ATP and multi‑time winner of CADE ATP System Competition (CASC). We use
 Agda's reflection facilities to extract the current goal and environment and to
 emit Vampire problems. This reflection‑based technique does not require any
-changes to Agda. Vampire's output, when successful, is translated back into
+changes to Agda. \vampire's proof output, when successful, is translated back into
 Agda using a compact reconstruction engine implemented in Prolog: Prolog's
 native search facilities map naturally to the reconstruction task. The
 resulting proof term is then certified by Agda's typechecker.

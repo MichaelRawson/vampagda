@@ -1,5 +1,5 @@
 \section{Background}
-We assume passing familiarity with classical first-order logic~\cite{smullyan} and with dependently-typed interactive theorem proving~\cite{what}.
+We assume passing familiarity with classical first-order logic and with dependently-typed interactive theorem proving.
 There is a well-known correspondence~\cite{propositions-as-types} between logic and type systems, often under the slogan \emph{propositions as types}.
 The gist is that logical propositions $P$ correspond to types $\tau$, and that proofs of $P$ correspond to terms inhabiting $\tau$.
 This is the conceit of type-theoretic proof assistants like Agda: with a sufficiently expressive type system, one can prove non-trivial propositions by producing a term which inhabits a type.
@@ -44,7 +44,7 @@ Most general unifiers can be computed with a \emph{unification algorithm}.
 
 \subsection{The \vampire Automated Theorem Prover}
 \vampire~\cite{vampire,vampire-diary} is a successful automated theorem prover for classical first-order logic with equality.
-It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic~\cite{alasca} or inductively-defined data~\cite{coming-to-terms}) and for higher-order logic~\cite{vampire-ho}, but we use only the first-order core here.
+It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic~\cite{alasca}) and for higher-order logic~\cite{vampire-ho}, but we use only the first-order core and support for inductively-defined data~\cite{coming-to-terms} here.
 We chose \vampire because it is empirically very successful, and because one author was familiar with its behaviour, but we expect that this work could be profitably transplanted on to another ATP system that uses a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
 Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
 Different systems will have complementary strengths.
@@ -94,4 +94,4 @@ The following concrete inference is an instance of the resolution rule. The most
 
 \noindent
 There are many other rules which we deal with later (\cref{sec:edge-cases}), but the above four rules form the core first-order reasoning of \vampire.
-\vampire also has a type system~\cite{tff1} for terms: it is essentially System F restricted to rank-1 types.
+\vampire also has a type system~\cite{tff1,polymorphic-vampire} for terms: it is essentially System F restricted to rank-1 types.

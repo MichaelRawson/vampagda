@@ -13,16 +13,16 @@ Recent work~\cite{smtisabelle} recovers very fine-grained proofs from SMT solver
 In a similar vein, we could also mention HOL(y)Hammer~\cite{holyhammer}, \textsf{MizAR}~\cite{mizar}, and the recent first hammer for Metamath~\cite{metamath-hammer}.
 
 Moving to the dependently-typed world,
-CoqHammer adapts the hammer paradigm to Rocq's calculus of inductive
+CoqHammer~\cite{coqhammer} adapts the hammer paradigm to Rocq's calculus of inductive
 constructions: it translates Rocq goals to first‑order ATPs, employs heuristic
 and machine‑learned premise selection, and uses internal reconstruction
 procedures (often involving proof search) to obtain constructive
-proofs~\cite{coqhammer}. SMTCoq adopts a more conservative strategy by importing
+proofs. SMTCoq~\cite{smtcoq} adopts a more conservative strategy by importing
 and checking SMT/SAT proofs inside Rocq, thereby providing strong trust guarantees
-at the cost of greater restriction on the back ends~\cite{smtcoq}. Both
+at the cost of greater restriction on the back ends. Both
 projects exemplify the substantial reconciliation machinery required when
 external tools assume classical reasoning but the host system is constructive.
-Work on Lean~\cite{leanhammer,leanauto} shows active efforts to bring
+Work in Lean~\cite{leanhammer,leanauto} shows active efforts to bring
 ATP automation to contemporary proof assistants: these projects combine
 translation, premise selection and partial reconstruction, and investigate the
 trade‑off between lightweight translation layers and deeper kernel integration.
