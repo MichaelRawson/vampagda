@@ -1,10 +1,13 @@
+%prolog
+
 :- consult(tptp).
 :- dynamic(input/3).
 :- dynamic(step/3).
 :- dynamic(type/2).
 :- dynamic(defined/1).
+:- dynamic(goal/1).
 
-% for writing Horn clauses: binds slightly tighter than !
+% for writing clauses: binds slightly tighter than !
 :- op(399, xfx, ==>).
 
 /********************************************************************************
@@ -16,28 +19,32 @@ negation(~P, Q) => Q = P.
 negation(L != R, Q) => Q = (L = R).
 negation(_, _) => fail.
 
-% try to read an arbitrary clause as a clause of the form Q1, ... Qn ==> P).
-% P may be a variable if there is no head literal
-horn($false, [] ==> _) :- !.
-horn(NP | Q, [P|Qs] ==> H) :- negation(NP, P), !, horn(Q, Qs ==> H).
-horn(P | Q, Qs ==> P) :- !, horn(Q, Qs ==> P).
-horn(NP, [P] ==> _) :- negation(NP, P), !.
-horn(P, [] ==> P).
+literal_atom(~P, A) => A = P.
+literal_atom(L != R, A) => A = (L = R).
+literal_atom(P, A) => A = P.
 
-% does a Horn clause contain an atom?
-contains_atom(P, !_: _ ==> P).
-contains_atom(Q, !_: Qs ==> _) :- member(Q, Qs).
+% transform literals of an original clause C:
+% literals have flipped polarity as the result is C ==> G
+literals($false, []) :- !.
+literals($false | C, D) :- !, literals(C, D).
+literals(NP | C, [P | D]) :- negation(NP, P), !, literals(C, D).
+literals(P | C, [~P | D]) :- !, literals(C, D).
+literals(NP, [P]) :- negation(NP, P), !.
+literals(P, [~P]).
 
-% does a Horn clause contain a predicate p/n?
-contains_predicate(P/N, Horn) :-
-  contains_atom(Atom, Horn),
+% does a clause contain an atom?
+contains_atom(A, !_: C) :- member(L, C), literal_atom(L, A).
+
+% does a clause contain a predicate p/n?
+contains_predicate(P/N, Clause) :-
+  contains_atom(Atom, Clause),
   Atom =.. [P|_],
-  P \== (=),
+  P \== (=), P \== (<=>),
   functor(Atom, P, N).
 
-% does a Horn clause contain a function f/n?
-contains_function(F/N, Horn) :-
-  contains_atom(Atom, Horn),
+% does a clause contain a function f/n?
+contains_function(F/N, Clause) :-
+  contains_atom(Atom, Clause),
   sub_term(T, Atom),
   nonvar(T),
   T \== Atom,
@@ -88,26 +95,27 @@ replace_under(From, To, S, T, C) :-
  ********************************************************************************/
 
 % print agda terms
-% Horn clauses
+% clauses
 agda(![]: F) => agda(F).
 agda(!Xs: F) => format("∀~@ → ~@", [maplist(space_then_agda_varsort, Xs), agda(F)]).
-agda([] ==> P) => agda(P).
-agda([Q|Qs] ==> P) => format("~@ → ~@", [agda(Q), agda(Qs ==> P)]).
+agda([]) => goal(Goal), agda(Goal).
+agda([L|C]) => format("~@ → ~@", [agda(L), agda(C)]).
+agda(~A) => goal(Goal), format("(~@ → ~@)", [agda(A), agda(Goal)]).
 % lambdas
 agda(^[]: F) => agda(F).
 agda(^Xs: F) => format("λ~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
 % equations
 agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
 % type declarations
-agda(Domain > Range) => format("~@ -> ~@", [agda(Domain), agda(Range)]).
-agda(X * Y) => format("~@ -> ~@", [agda(X), agda(Y)]).
+agda(Domain > Range) => format("~@ → ~@", [agda(Domain), agda(Range)]).
+agda(X * Y) => format("~@ → ~@", [agda(X), agda(Y)]).
 % sort annotations should be discarded
 agda(X : _) => agda(X).
 % variables should be bound with Prolog numbervars first
 agda('$VAR'(N)) => format("x~d", [N]).
 % named literals
-agda('$LIT'(N)) => format("l~d", [N]).
-agda('$LIT'(N)-_) => format("l~d", [N]).
+agda('$LIT'(N)) => format("l~w", [N]).
+agda('$LIT'(N)-_) => format("l~w", [N]).
 % inference steps that failed to reconstruct for some reason
 agda('$FAILED'(Step)) => format("? -- ~p", [Step]).
 % known terms
@@ -129,7 +137,7 @@ space_then_agda_varsort(X : S) :- format(" (~@ : ~@)", [agda(X), agda(S)]).
  * Proof reconstruction
  ********************************************************************************/
 
-% give each literal in the body of a Horn clause a name
+% give each literal in the body of a clause a name
 enumerate_literals([], _, []).
 enumerate_literals([H|T], N, ['$LIT'(N)-H|E]) :-
   M is N + 1,
@@ -151,10 +159,9 @@ match_literals([Q|Qs], Ls, [Term|R], Solve) :-
 no_alternative(_, _) :- fail.
 
 % use premise P with instantiation Ts and literal proofs Ls as a proof Term
-use_premise(P, Ts, Ls, Term) :-
-  append(Ts, Ls, Args),
-  Term =.. [P|Args].
+use_premise(P, Ts, Ls, Term) :- append(Ts, Ls, Args), Term =.. [P|Args].
 
+/*
 % trivial Vampire steps where the conclusion is the premise,
 % modulo symmetry and variable renaming
 variant(Qs ==> P, Name, Proof) :-
@@ -162,28 +169,27 @@ variant(Qs ==> P, Name, Proof) :-
   symmetric(P, P2, Term, Proof),
   match_literals(Qs2, Qs, Lits, no_alternative),
   use_premise(Name, Xs, Lits, Term).
+*/
 
 % use P2 as a proof of P -
 % modulo symmetry because this happens in subsumption resolution steps
 resolve(P, Term, P2, Proof) :- symmetric(P, P2, Term, Proof).
 
 % resolution-like steps
-resolution(Qs ==> P, Main, Side, Proof) :-
-  step(Side, !Ys: Ss ==> R, _),
-  step(Main, !Xs: Rs ==> P2, _),
-  % use Qs to dispatch Ss
-  match_literals(Ss, Qs, SideLits, no_alternative),
+resolution(E, Main, Side, Proof) :-
+  step(Main, !Xs: C, _), step(Side, !Ys: D, _),
+  member(NL, C), negation(NL, L), member(L, D),
+  Pivot = '$LIT'(pivot),
+  match_literals(D, [Pivot-L | E], SideLits, no_alternative),
   use_premise(Side, Ys, SideLits, SideTerm),
-  % now use Qs and R to dispatch Rs
-  symmetric(P, P2, MainTerm, Proof),
-  match_literals(Rs, Qs, MainLits, resolve(R, SideTerm)),
-  !,
-  use_premise(Main, Xs, MainLits, MainTerm).
+  match_literals(C, E, MainLits, resolve(NL, ^[Pivot]: SideTerm)), !,
+  use_premise(Main, Xs, MainLits, Proof).
 
 % consider using either Parent1 or Parent2 as the main premise for resolution
 resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent1, Parent2, Proof).
 resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent2, Parent1, Proof).
 
+/*
 unit_resulting_resolution(Ls, _, P, Proof) :-
   symmetric(P, Goal, N, Proof),
   member(N-Goal, Ls).
@@ -256,11 +262,13 @@ ta_injectivity(Qs ==> P, Name, Proof) :-
   symmetric(P, LProj = RProj, cong('$PROJ'(Pattern), EqTerm), Proof),
   pattern_match(LArgs, RArgs, LProj, RProj, Fields),
   Pattern =.. [Constructor|Fields].
+*/
 
 % the big ol' dispatch based on the inference rule
 %
 % inputs can be used directly
-prove(!Xs: Qs ==> _, input(Name), Proof) => use_premise(Name, Xs, Qs, Proof).
+prove(!Xs: C, input(Name), Proof) => use_premise(Name, Xs, C, Proof).
+/*
 % definitions follow from reflexivity
 % (since they are defined by Agda's definition mechanism)
 prove(_, definition_introduction(_), Proof) => Proof = refl.
@@ -275,11 +283,13 @@ prove(!_: F, duplicate_literal_removal([Name]), Proof) => variant(F, Name, Proof
 prove(!_: F, reorient_equations([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, factoring([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, condensation([Name]), Proof) => variant(F, Name, Proof).
+*/
 % resolution-like things
 prove(!_: F, resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, forward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, backward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, forward_literal_rewriting([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
+/*
 % unit resulting resolution
 prove(!_: Qs ==> P, unit_resulting_resolution(Premises), Proof) => unit_resulting_resolution(Qs, Premises, P, Proof).
 % paramodulation-like things
@@ -293,6 +303,7 @@ prove(!_: F, trivial_inequality_removal([Name]), Proof) => equality_resolution(F
 prove(!_: F, term_algebras_injectivity_([Name]), Proof) => ta_injectivity(F, Name, Proof).
 % used for Agda function definitions, always just by reflexivity
 prove(_, agda_equation, Proof) => Proof = refl.
+*/
 % give up
 prove(_, Record, Proof) => Proof = '$FAILED'(Record).
 
@@ -352,15 +363,15 @@ introduce_definition_if_necessary(definition_introduction(F), _, L = R) =>
 introduce_definition_if_necessary(_, _, _) => true.
 
 % reconstruct and print a single proof step
-print_step(Name, !Xs: Qs ==> P, Record) :-
+print_step(Name, !Xs: C, Record) :-
   numbervars(Xs),
-  enumerate_literals(Qs, Ls),
-  introduce_definition_if_necessary(Record, Xs, P),
+  enumerate_literals(C, Ls),
+  % introduce_definition_if_necessary(Record, Xs, P),
   format(
     "  ~w : ~@\n",
-    [Name, agda(!Xs: Qs ==> P)]
+    [Name, agda(!Xs: C)]
   ),
-  prove(!Xs: Ls ==> P, Record, Proof),
+  prove(!Xs: Ls, Record, Proof),
   fill_remaining_variables(Xs, Proof),
   simplify(Proof, Simplified),
   format(
@@ -398,8 +409,7 @@ find_goal(Goal) :-
   % and be ground
   ground(Negated),
   % so un-negate it and we're done
-  negation(Negated, Goal),
-  !.
+  negation(Negated, Goal), !.
 % handle the TPTP CNF case:
 % this is a bit wonky as the input already contains (one or more) negated_conjectures,
 % and it's unclear which one we should take aim at
@@ -412,8 +422,7 @@ namespace_step(Name, Namespaced) :- atom_concat('vampagda-', Name, Namespaced).
 % but Agda disagrees
 namespace_axiom(Name, Namespaced) :-
   % check for running standalone (otherwise we want axiom names to line up!)
-  getenv("VAMPAGDA_STANDALONE", _),
-  !,
+  getenv("VAMPAGDA_STANDALONE", _), !,
   atom_concat('vampagda-axiom-', Name, Namespaced).
 % if not running standalone
 namespace_axiom(Name, Name).
@@ -429,7 +438,7 @@ process_inference(introduced(definition, [new_symbols(_, [F])], _), definition_i
   assert(defined(F)).
 
 % if running standalone for testing, print a suitable prelude
-print_prelude(Goal) :-
+print_prelude :-
   getenv("VAMPAGDA_STANDALONE", _),
   !,
   format("\
@@ -438,11 +447,15 @@ open import Relation.Binary.PropositionalEquality
 postulate
   ɩ : Set
 "),
+  goal(Goal),
+  % for any undeclared symbols in the goal, give them a default type
+  forall(contains_function(Function/Arity, ![]: [Goal]), ensure_typed($i, Function, Arity)),
+  forall(contains_predicate(Predicate/Arity, ![]: [Goal]), ensure_typed($o, Predicate, Arity)),
   forall((type(Name, Type), \+defined(Name)), format("  ~w : ~@\n", [Name, agda(Type)])),
   forall(step(_, Formula, input(Name)), (numbervars(Formula), format("  ~w : ~@\n", [Name, agda(Formula)]))),
   format("\n\nvampagda-goal : ~@\nvampagda-goal = ", [agda(Goal)]).
 % otherwise do nothing
-print_prelude(_).
+print_prelude.
 
 % compute the default type for a predicate or function with n arguments
 default_type(Range, 0, Range).
@@ -458,44 +471,39 @@ ensure_typed(Range, Symbol, Arity) :-
   default_type(Range, Arity, Type),
   assert(type(Symbol, Type)).
 
-% unify P with Goal if P is a variable
-add_goal(P, _) :- nonvar(P).
-add_goal(P, Goal) :- var(P), P = Goal.
-
 % convert an input(...) record into a step(...) record
-process_input(Name, Formula, Inference, Goal) :-
-  % print([Name, Formula, Inference, Goal]), nl,
-  % convert arbitrary clause-shaped things into a Horn clause
+process_input(Name, Formula, Inference) :-
+  % print([Name, Formula, Inference]), nl,
+  % convert arbitrary clause-shaped things into an internal clause
   ensure_universal(Formula, !Xs: F),
-  horn(F, Qs ==> P),
-  % add the goal for horn clauses without a head
-  add_goal(P, Goal),
+  literals(F, Clause),
   % clean up a bit
   process_inference(Inference, Record),
   namespace_step(Name, Namespaced),
   % actually insert the step(...) record
-  assert(step(Namespaced, !Xs: Qs ==> P, Record)),
-  % for any undeclared symbols in the formula, give them a default type
-  forall(contains_function(Function/Arity, !Xs: Qs ==> P), ensure_typed($i, Function, Arity)),
-  forall(contains_predicate(Predicate/Arity, !Xs: Qs ==> P), ensure_typed($o, Predicate, Arity)).
+  assert(step(Namespaced, !Xs: Clause, Record)),
+  % for any undeclared symbols in the clause, give them a default type
+  forall(contains_function(Function/Arity, !Xs: Clause), ensure_typed($i, Function, Arity)),
+  forall(contains_predicate(Predicate/Arity, !Xs: Clause), ensure_typed($o, Predicate, Arity)).
 
 main :-
   % load the proof into `input` tuples in the Prolog database
   load_all,
   % find (the first - should only be one!) goal
   find_goal(Goal),
+  assert(goal(Goal)),
   !,
   % process all the input(...)s into step(...)s
-  forall(input(Name, Formula, Inference), process_input(Name, Formula, Inference, Goal)),
+  forall(input(Name, Formula, Inference), process_input(Name, Formula, Inference)),
   % based on this, print a prelude if desired
-  print_prelude(Goal),
-  % at least one step should be the Goal
-  step(Target, ![]: [] ==> Goal, _),
+  print_prelude,
+  % find falsum
+  step(Target, ![]: [], _),
   !,
   % this is what we want to give as "the answer"
   format("~@ where\n", [agda(Target)]),
   % then print justifications for each step
-  forall(step(Name, Horn, Record), print_step(Name, Horn, Record)),
+  forall(step(Name, Step, Record), print_step(Name, Step, Record)),
   !.
 
 :-initialization(main, main).
