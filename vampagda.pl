@@ -103,7 +103,7 @@ agda([L|C]) => format("~@ → ~@", [agda(L), agda(C)]).
 agda(~A) => goal(Goal), format("(~@ → ~@)", [agda(A), agda(Goal)]).
 % lambdas
 agda(^[]: F) => agda(F).
-agda(^Xs: F) => format("λ~@ → ~@", [maplist(space_then_agda, Xs), agda(F)]).
+agda(^Xs: F) => format("(λ~@ → ~@)", [maplist(space_then_agda, Xs), agda(F)]).
 % equations
 agda(L = R) => format("~@ ≡ ~@", [agda(L), agda(R)]).
 % type declarations
@@ -122,12 +122,13 @@ agda('$FAILED'(Step)) => format("? -- ~p", [Step]).
 agda('$CONTEXT'(C)) => format("(λ ❌ → ~@)", [agda(C)]).
 agda('$PROJ'(P)) => format("(λ { ~@ → x ; x → x })", [agda(P)]).
 agda($i) => format("ɩ").
+% lolol
 agda($o) => format("Set").
 agda($tType) => format("Set").
 % general terms
 agda(T), nonvar(T) =>
   T =.. [F|Args],
-  ( Args == [], !, format("~w", F)
+  ( Args == [], !, format("~w", [F])
   ; format("(~w~@)", [F, maplist(space_then_agda, Args)])).
 
 space_then_agda(T) :- format(" ~@", [agda(T)]).
@@ -158,48 +159,50 @@ match_literals([Q|Qs], Ls, [Term|R], Solve) :-
 % fail to solve a goal
 no_alternative(_, _) :- fail.
 
-% use premise P with instantiation Ts and literal proofs Ls as a proof Term
-use_premise(P, Ts, Ls, Term) :- append(Ts, Ls, Args), Term =.. [P|Args].
+% apply instantiation Ts and literal proofs Ls to P for a proof Term
+apply_premise(P, Ts, Ls, Term) :- append(Ts, Ls, Args), Term =.. [P|Args].
 
-/*
+% use a literal in a proof, possible instantiating the premise
+instantiate(N-K, L, Proof) :-
+  symmetric(K, KSym, N, Proof),
+  unify_with_occurs_check(L, KSym).
+
+% instantiation(C, Conclusion, LiteralProofs)
+% can C be instantiated to match a subset of Conclusion modulo symmetry of equality?
+% If so, proofs for each literal in LiteralProofs.
+instantiation([], _, []).
+instantiation([L|Rest], Conclusion, [LProof|RestProof]) :-
+  member(K, Conclusion),
+  instantiate(K, L, LProof),
+  instantiation(Rest, Conclusion, RestProof).
+
 % trivial Vampire steps where the conclusion is the premise,
-% modulo symmetry and variable renaming
-variant(Qs ==> P, Name, Proof) :-
-  step(Name, !Xs: Qs2 ==> P2, _),
-  symmetric(P, P2, Term, Proof),
-  match_literals(Qs2, Qs, Lits, no_alternative),
-  use_premise(Name, Xs, Lits, Term).
-*/
+% modulo symmetry, variable renaming and factoring
+variant(Conclusion, Name, Proof) :-
+  step(Name, !Xs: C, _),
+  instantiation(C, Conclusion, Lits),
+  apply_premise(Name, Xs, Lits, Proof).
 
-% use P2 as a proof of P -
-% modulo symmetry because this happens in subsumption resolution steps
-resolve(P, Term, P2, Proof) :- symmetric(P, P2, Term, Proof).
-
-% resolution-like steps
-resolution(E, Main, Side, Proof) :-
-  step(Main, !Xs: C, _), step(Side, !Ys: D, _),
-  member(NL, C), negation(NL, L), member(L, D),
+% figure out how to use the major premise in a resolution step
+major_resolution([L|Rest], Conclusion, Minor, [LProof|RestProof]) :-
+  member(K, Conclusion),
+  instantiate(K, L, LProof),
+  major_resolution(Rest, Conclusion, Minor, RestProof).
+major_resolution([~L|Rest], Conclusion, Minor, [(^[Pivot]: MinorProof)|RestProof]) :-
   Pivot = '$LIT'(pivot),
-  match_literals(D, [Pivot-L | E], SideLits, no_alternative),
-  use_premise(Side, Ys, SideLits, SideTerm),
-  match_literals(C, E, MainLits, resolve(NL, ^[Pivot]: SideTerm)), !,
-  use_premise(Main, Xs, MainLits, Proof).
+  step(Minor, !Ys: D, _),
+  instantiation(D, [Pivot-L|Conclusion], MinorLits),
+  apply_premise(Minor, Ys, MinorLits, MinorProof),
+  instantiation(Rest, Conclusion, RestProof).
 
-% consider using either Parent1 or Parent2 as the main premise for resolution
-resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent1, Parent2, Proof).
-resolution(C, [Parent1, Parent2], Proof) :- resolution(C, Parent2, Parent1, Proof).
+resolution(Conclusion, Major, Minor, Proof) :-
+  step(Major, !Xs: C, _),
+  major_resolution(C, Conclusion, Minor, Lits),
+  apply_premise(Major, Xs, Lits, Proof).
 
-/*
-unit_resulting_resolution(Ls, _, P, Proof) :-
-  symmetric(P, Goal, N, Proof),
-  member(N-Goal, Ls).
-unit_resulting_resolution(Ls, Premises, P, Proof) :-
-  symmetric(P, Goal, Term, Proof),
-  select(Use, Premises, Remaining),
-  step(Use, !Xs: Qs ==> Goal2, _),
-  unify_with_occurs_check(Goal, Goal2),
-  maplist(unit_resulting_resolution(Ls, Remaining), Qs, SubProofs),
-  use_premise(Use, Xs, SubProofs, Term).
+% consider using either premise as the main premise for resolution
+resolution(D, [P1, P2], Proof) :- resolution(D, P1, P2, Proof).
+resolution(D, [P1, P2], Proof) :- resolution(D, P2, P1, Proof).
 
 % give a proof term (simplified later) for rewriting:
 % From -> To (justified by EqProof)
@@ -215,13 +218,19 @@ rewrite_literal_back(From, To, EqTerm, Qs, After, Proof) :-
   symmetric(L, Before, N, BeforeTerm),
   rewrite(To, From, EqTerm, Before, After, BeforeTerm, Proof).
 
+
 % paramodulation-like steps
-paramodulation(Qs ==> PAfter, Main, Side, Proof) :-
-  step(Side, !Ys: Ss ==> (L = R), _),
-  step(Main, !Xs: Rs ==> P, _),
+/*
+paramodulation(E, Main, Side, Proof) :-
+  step(Main, !Xs: C, _), step(Side, !Ys: D, _),
+  member(~L = R, D),
+  symmetric(L = R, From = To, SideTerm, RwTerm),
+  match_literals(C, E, MainLits, rewrite_literal_back(From, To)).
+  writeln([L = R, D]),
+  fail,
   % use Qs to dispatch Ss
   match_literals(Ss, Qs, SideLits, no_alternative),
-  use_premise(Side, Ys, SideLits, SideTerm),
+  apply_premise(Side, Ys, SideLits, SideTerm),
   % consider rewriting either L -> R or R -> L
   symmetric(L = R, From = To, SideTerm, RwTerm),
   % consider symmetry of the rewritten term
@@ -231,7 +240,34 @@ paramodulation(Qs ==> PAfter, Main, Side, Proof) :-
   % use Qs to dispatch Rs - each Qi may have to _also_ be rewritten
   match_literals(Rs, Qs, MainLits, rewrite_literal_back(From, To, sym(RwTerm), Qs)),
   !,
-  use_premise(Main, Xs, MainLits, PTerm).
+  apply_premise(Main, Xs, MainLits, PTerm).
+*/
+
+/*
+unit_resulting_resolution(Ls, _, P, Proof) :-
+  symmetric(P, Goal, N, Proof),
+  member(N-Goal, Ls).
+unit_resulting_resolution(Ls, Premises, P, Proof) :-
+  symmetric(P, Goal, Term, Proof),
+  select(Use, Premises, Remaining),
+  step(Use, !Xs: Qs ==> Goal2, _),
+  unify_with_occurs_check(Goal, Goal2),
+  maplist(unit_resulting_resolution(Ls, Remaining), Qs, SubProofs),
+  apply_premise(Use, Xs, SubProofs, Term).
+
+% give a proof term (simplified later) for rewriting:
+% From -> To (justified by EqProof)
+% in LBefore (justified by LProof)
+% to obtain LAfter
+rewrite(From, To, EqProof, LBefore, LAfter, LProof, subst('$CONTEXT'(Context), EqProof, LProof)) :-
+  % since these are assumed to be literals, rewrite under one level of congruence
+  replace_under(From, To, LBefore, LAfter, Context).
+
+% rewrite one of Qs backwards (!) to get After
+rewrite_literal_back(From, To, EqTerm, Qs, After, Proof) :-
+  member(N-L, Qs),
+  symmetric(L, Before, N, BeforeTerm),
+  rewrite(To, From, EqTerm, Before, After, BeforeTerm, Proof).
 
 % dispatch a literal by reflexivity
 refl(X = X, refl).
@@ -244,7 +280,7 @@ equality_resolution(Qs ==> P, Name, Proof) :-
   % use either Qs or refl to dispatch Rs
   match_literals(Rs, Qs, Lits, refl),
   !,
-  use_premise(Name, Xs, Lits, Term).
+  apply_premise(Name, Xs, Lits, Term).
 
 % unify rhs with '_'
 blank(_, '_').
@@ -256,7 +292,7 @@ pattern_match([_|Ls], [_|Rs], L, R, ['_'|Ps]) :- pattern_match(Ls, Rs, L, R, Ps)
 ta_injectivity(Qs ==> P, Name, Proof) :-
   step(Name, !Xs: Rs ==> (L = R), _),
   match_literals(Rs, Qs, Lits, no_alternative),
-  use_premise(Name, Xs, Lits, EqTerm),
+  apply_premise(Name, Xs, Lits, EqTerm),
   L =.. [Constructor|LArgs],
   R =.. [Constructor|RArgs],
   symmetric(P, LProj = RProj, cong('$PROJ'(Pattern), EqTerm), Proof),
@@ -267,23 +303,23 @@ ta_injectivity(Qs ==> P, Name, Proof) :-
 % the big ol' dispatch based on the inference rule
 %
 % inputs can be used directly
-prove(!Xs: C, input(Name), Proof) => use_premise(Name, Xs, C, Proof).
+prove(!Xs: C, input(Name), Proof) => apply_premise(Name, Xs, C, Proof).
 /*
 % definitions follow from reflexivity
 % (since they are defined by Agda's definition mechanism)
 prove(_, definition_introduction(_), Proof) => Proof = refl.
 % definition *folding* is simply the original premise, since Agda will compute through defs
-prove(!Xs: Qs ==> _, definition_folding([Parent|_]), Proof) => use_premise(Parent, Xs, Qs, Proof).
+prove(!Xs: Qs ==> _, definition_folding([Parent|_]), Proof) => apply_premise(Parent, Xs, Qs, Proof).
 % the negated conjecture ends up as P => P, which is the identity function
 prove(![]: ['$LIT'(0)-P] ==> P, negated_conjecture(_), Proof) => Proof = '$LIT'(0).
+*/
 % various things that should be trivial
 prove(!_: F, flattening([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, cnf_transformation([Name]), Proof) => variant(F, Name, Proof).
-prove(!_: F, duplicate_literal_removal([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, reorient_equations([Name]), Proof) => variant(F, Name, Proof).
-prove(!_: F, factoring([Name]), Proof) => variant(F, Name, Proof).
 prove(!_: F, condensation([Name]), Proof) => variant(F, Name, Proof).
-*/
+prove(!_: F, duplicate_literal_removal([Name]), Proof) => variant(F, Name, Proof).
+prove(!_: F, factoring([Name]), Proof) => variant(F, Name, Proof).
 % resolution-like things
 prove(!_: F, resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
 prove(!_: F, forward_subsumption_resolution([P1, P2]), Proof) => resolution(F, [P1, P2], Proof).
@@ -292,10 +328,13 @@ prove(!_: F, forward_literal_rewriting([P1, P2]), Proof) => resolution(F, [P1, P
 /*
 % unit resulting resolution
 prove(!_: Qs ==> P, unit_resulting_resolution(Premises), Proof) => unit_resulting_resolution(Qs, Premises, P, Proof).
+*/
+
 % paramodulation-like things
 prove(!_: F, superposition([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
 prove(!_: F, forward_demodulation([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
 prove(!_: F, backward_demodulation([P1, P2]), Proof) => paramodulation(F, P1, P2, Proof).
+/*
 % ER-like things
 prove(!_: F, equality_resolution([Name]), Proof) => equality_resolution(F, Name, Proof).
 prove(!_: F, trivial_inequality_removal([Name]), Proof) => equality_resolution(F, Name, Proof).
@@ -451,6 +490,8 @@ postulate
   % for any undeclared symbols in the goal, give them a default type
   forall(contains_function(Function/Arity, ![]: [Goal]), ensure_typed($i, Function, Arity)),
   forall(contains_predicate(Predicate/Arity, ![]: [Goal]), ensure_typed($o, Predicate, Arity)),
+  % assert that iota at least is inhabited
+  assert(type(inhabit, $i)),
   forall((type(Name, Type), \+defined(Name)), format("  ~w : ~@\n", [Name, agda(Type)])),
   forall(step(_, Formula, input(Name)), (numbervars(Formula), format("  ~w : ~@\n", [Name, agda(Formula)]))),
   format("\n\nvampagda-goal : ~@\nvampagda-goal = ", [agda(Goal)]).
@@ -487,6 +528,7 @@ process_input(Name, Formula, Inference) :-
   forall(contains_predicate(Predicate/Arity, !Xs: Clause), ensure_typed($o, Predicate, Arity)).
 
 main :-
+  set_prolog_flag(occurs_check, true),
   % load the proof into `input` tuples in the Prolog database
   load_all,
   % find (the first - should only be one!) goal
