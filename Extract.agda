@@ -1,6 +1,6 @@
 open import Agda.Builtin.Reflection using (withReconstructed; withReduceDefs)
 open import Reflection hiding (_>>=_;  pure; _>>_)
-open import Reflection.AST.Term
+open import Reflection.AST.Term as T
 open import Reflection.AST.Argument
 open import Reflection.AST.DeBruijn
 open import Reflection.TCM.Effectful
@@ -16,6 +16,7 @@ open import Data.Maybe hiding (_>>=_)
 open import Data.Maybe.Instances
 open import Data.Nat
 open import Data.Unit
+open import Data.Empty
 open import Data.Bool as 𝔹
 open import Text.Printf
 open import Function
@@ -133,6 +134,10 @@ extract-clauses c n (clause tel ps t ∷ cs) = do
 extract-clauses c n (absurd-clause tel ps ∷ cs) = extract-clauses c n cs
 
 
+pattern noteq eqname eqlvl eqty x y t =  vΠ[ eqname ∶   def (quote _≡_) (eqlvl ⟅∷⟆ eqty ⟅∷⟆ x ⟨∷⟩ y ⟨∷⟩ []) ]
+  t
+
+
 -- Binders are marked with "true" for variable that becomes part
 -- of forall, and it is marked with "false" when it is translated
 -- into premises within the implication, e.g.
@@ -160,7 +165,24 @@ thm-args-ret (Π[ n ∶ arg i (def (quote _≡_) (_ ⟅∷⟆ _ ⟅∷⟆ x ⟨�
   x ← extract-term bs′ x
   y ← extract-term bs′ y
   let t = call "=" (x ∷ y ∷ [])
+  -- If r ≡ ⊥, we are at the last argument of the function (x ≢ y)
+  bot ← quoteTC ⊥ >>= normalise
+  yes _ ← pure (r T.≟ bot)
+    -- Otehwise we assume that this is just a premise
+    where _ → thm-args-ret r (((n , t) , false) ∷ bs) 
+  return (bs , call "not" (t ∷ []))
+
+-- (x ≢ y) → r
+thm-args-ret (Π[ n ∶ arg i (noteq _ _ _ x y t)] r) bs = do
+  bot ← quoteTC ⊥ >>= normalise
+  yes _ ← pure (t T.≟ bot)
+    where _ → typeError (strErr "expected ⊥, found " ∷ termErr t ∷ [])
+  let bs′ = proj₁ $ unzip bs
+  x ← extract-term bs′ x
+  y ← extract-term bs′ y
+  let t = call "not" (call "=" (x ∷ y ∷ []) ∷ [])
   thm-args-ret r (((n , t) , false) ∷ bs) 
+
 
 thm-args-ret _ _ = 
   typeError (strErr "we assume that arguments are simple types or equalities"  ∷ [])
@@ -170,6 +192,12 @@ thm-args-ret _ _ =
 imply : List Exp → Exp → Exp
 imply [] e = e
 imply (x ∷ xs) e = imply xs (call "=>" (x ∷ e ∷ []))
+
+
+imply~or : List Exp → Exp → Exp
+imply~or [] e = e
+imply~or (x ∷ xs) e = imply~or xs (call "or" (call "not" (x ∷ []) ∷ e ∷ [])) 
+
 
 --here we could convert between p=>q and ~p|q
 --imply (x ∷ xs) e = imply xs (call "or" ((call "not" (x ∷ [])) ∷ e ∷ []))
@@ -190,7 +218,7 @@ extract-thm n ty = do
   bs , r ← thm-args-ret ty []
   let vars = proj₁ $ unzip $ filter (λ (_ , b) → b 𝔹.≟ true) bs
   let imps = L.map proj₂ $ proj₁ $ unzip $ filter (λ (_ , b) → b 𝔹.≟ false) bs
-  return (assert n (L.reverse vars) (imply imps r))
+  return (assert n (L.reverse vars) (imply~or imps r))
 
 
 
