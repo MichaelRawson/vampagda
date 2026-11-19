@@ -31,6 +31,7 @@ print-exps : List Exp → String
 print-exp : Exp → String
 print-exp (var x) = x
 print-exp (const x) = x
+print-exp (call x []) = x
 print-exp (call x es) = printf "(%s %s)" x (print-exps es)
 
 print-exps [] = ""
@@ -43,6 +44,7 @@ print-binders : List Binder → String
 print-binders = S.intersperse " " ∘ L.map (λ (n , ty) → printf "(%s %s)" n (print-ty ty))
 
 print-arg : Arg → String
+print-arg (n , []) = printf "(%s)" n
 print-arg (n , bs) = printf "(%s %s)" n (print-binders bs)
 
 print-args : List Arg → String
@@ -52,6 +54,8 @@ print-dec-const : Id → Ty → String
 print-dec-const name ty = printf "(declare-const %s %s)" name (print-ty ty)
 
 print-assert : Id → List Binder → Exp → String
+print-assert name [] body
+  = printf "(assert (! %s :named %s))" (print-exp body) name
 print-assert name vars body
   = printf "(assert (! (forall (%s) %s) :named %s))" (print-binders vars) (print-exp body) name
 
@@ -67,10 +71,9 @@ print-smt (dec-fun name args ty)
 print-smt (assert name vars body)
   = print-assert name vars body
 print-smt (assert-not name vars imps body)
-  = printf "%s\n%s\n(assert-not (! %s :named %s))"
-          (S.intersperse "\n" $ L.map (λ (n , ty) → print-dec-const n ty) vars)
-          (S.intersperse "\n" $ L.map (λ (n , e) → print-assert n [] e) imps)
-          (print-exp body) name
+  = S.intersperse "\n" $ L.map (λ (n , ty) → print-dec-const n ty) vars
+                      L.++ L.map (λ (n , e) → print-assert n [] e) imps
+                      L.++ [ printf "(assert-not (! %s :named %s))" (print-exp body) name ]
 
 print-smts : List Smt → String
 print-smts = S.intersperse "\n" ∘ L.map print-smt
@@ -88,6 +91,13 @@ private module Test where
   _ : print-smt (assert "blah"  (("x" , const "nat") ∷ ("y" , const "nat")  ∷ [])
                         (eq (var "x") (var "x"))) 
       ≡ "(assert (! (forall ((x nat) (y nat)) (= x x)) :named blah))"
+  _ = refl
+
+  -- Nullary applications and constructors, no empty forall
+  _ : print-smts (dec-type "nat" (arg₀ "zero" ∷ ("s" , [ "p" , const "nat" ]) ∷ [])
+                  ∷ assert "z" [] (eq (call "zero" []) (call "zero" []))
+                  ∷ [])
+      ≡ "(declare-datatype nat ((zero) (s (p nat))))\n(assert (! (= zero zero) :named z))"
   _ = refl
 
   ex : Prog

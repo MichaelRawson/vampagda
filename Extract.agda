@@ -267,7 +267,7 @@ module Test where
 
 
   _ : print-prog ([ kgoal +-assoc ])
-      ≡ "(declare-const x Extract.Test.R)\n(declare-const y Extract.Test.R)\n(declare-const z Extract.Test.R)\n\n(assert-not (! (= x x) :named Extract.Test.+-assoc))"
+      ≡ "(declare-const x Extract.Test.R)\n(declare-const y Extract.Test.R)\n(declare-const z Extract.Test.R)\n(assert-not (! (= x x) :named Extract.Test.+-assoc))"
   _ = refl
 
 module HornTest where
