@@ -443,7 +443,7 @@ macro
                L.++ L.map strErr
                  ( "\n;"
                  ∷ "\n; To prove the goal by hand:"
-                 ∷ "\n; 1. Save the lines above that start with ( as problem.smt2."
+                 ∷ "\n; 1. Save the lines above that start with (declare or (assert as problem.smt2."
                  ∷ "\n; 2. Prove it with Vampire and translate the proof to Agda with isinglass:"
                  ∷ "\n;      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda_term"
                  ∷ "\n; 3. Above this definition, add one of any name with the output of 2 indented as its body:"

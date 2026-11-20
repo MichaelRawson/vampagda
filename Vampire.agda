@@ -95,6 +95,16 @@ prove cfg problem = do
   run isinglass (flags L.++ "vampire" ∷ "agda_term" ∷ []) (proof-lines out)
   where open Config cfg
 
+-- Agda's error for a proof that does not check is lost (catchTC drops
+-- it), and would point into the proof text anyway; the manual path shows
+-- it in place
+rejected : ∀ {A : Set} → String → TC A
+rejected body = typeError (L.map strErr
+  ( "Agda does not accept isinglass's proof of this goal.  To see why, prove\n"
+  ∷ "it by hand: replace by-vampire by vampire-problem with the same hints,\n"
+  ∷ "and follow its steps with this proof as the output of step 2:\n\n"
+  ∷ body ∷ []))
+
 -- prove the goal of a hole, declare the proof and fill the hole with it
 run-vampire : Config → Hints → Term → TC ⊤
 run-vampire cfg hints hole = do
@@ -103,7 +113,7 @@ run-vampire cfg hints hole = do
   f ← freshName "vampire-proof"
   inContext [] (do
     ty ← checkFromStringTC (proof-type p) (agda-sort (Sort.lit 1))
-    pf ← under ty (checkFromStringTC body)
+    pf ← catchTC (under ty (checkFromStringTC body)) (rejected body)
     declareDef (vArg f) ty
     defineFun f [ Clause.clause [] [] pf ])
   fill p (def f []) hole

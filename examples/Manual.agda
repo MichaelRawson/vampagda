@@ -6,7 +6,8 @@
 --      ze-uniq = vampire-problem (neutl ∷ negl ∷ assoc ∷ [])
 --
 --    Checking fails with the SMT problem, the terms its names stand for,
---    and the steps: save the lines that start with ( as problem.smt2, run
+--    and the steps: save the lines that start with (declare or (assert as
+--    problem.smt2, run
 --
 --      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda_term
 --
