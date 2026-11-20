@@ -1,0 +1,22 @@
+-- The programs that Vampire.by-vampire runs, for Agda's list of trusted
+-- executables.  Append these lines to $AGDA_DIR/executables (agda
+-- --print-agda-app-dir prints AGDA_DIR, usually ~/.agda or ~/.config/agda).
+-- (Comments are "-- " with a space; a bare "--" line would be read as a path.)
+-- If AGDA_DIR is read-only (e.g. Agda from Nix), tools/agda-dir.sh DIR
+-- makes a writable one with these lines.
+
+-- Each line is the path of a program.  Agda code refers to a program by
+-- its file name only (vampire, ising, ising-term.py), and this file says
+-- where that program is: adjust the paths to your machine, keeping the
+-- file names.  ~ and $VARIABLES are expanded (an unset variable expands
+-- to nothing); a bare name is not looked up on PATH.  The file names must
+-- be unique in the file, and match the names in Vampire.Config.
+
+-- Vampire (a recent build, e.g. master)
+/usr/local/bin/vampire
+
+-- isinglass: the ising script in its checkout
+~/src/isinglass/ising
+
+-- turns isinglass's Agda module into an expression: tools/ in this repository
+/path/to/2025-agda-vampire/tools/ising-term.py

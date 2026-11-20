@@ -7,11 +7,19 @@
 -- isinglass uses in its proofs (fN, xN, hN, R, g).
 --
 -- The fragment: hints and goal are  ∀ xs → s₁ ≡ t₁ → … → s ≡ t.
+--
+-- Macros (Vampire has by-vampire, which runs the provers itself):
+--
+--   smt-problem goal hints   the problem as a String, e.g. for C-c C-n
+--   vampire-problem hints    in a hole: fails with the problem, the terms
+--                            of its symbols and the beginning of a proof
+--   apply-proof p hints      in a hole: a proof p of the problem (pasted
+--                            or imported) applied to these terms
 module Problem where
 
 open import Reflection hiding (_>>=_; pure; _>>_)
 open import Reflection.AST.Term as T using ()
-open import Reflection.AST.DeBruijn using (strengthenBy; _∈FV_)
+open import Reflection.AST.DeBruijn using (strengthenBy; weaken; _∈FV_)
 open import Reflection.AST.Show using (showTerm)
 open import Reflection.TCM.Instances
 
@@ -20,14 +28,14 @@ open import Relation.Binary.PropositionalEquality hiding ([_])
 
 open import Data.List as L using (List; []; _∷_; [_])
 open import Data.String as S using (String)
-open import Data.Product using (_×_; _,_; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _<ᵇ_; _∸_)
 open import Data.Nat.Show using (show)
 open import Data.Unit
 open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_)
 open import Data.Bool.ListAction using (any)
-open import Function using (case_of_)
+open import Function using (case_of_; _∘_)
 
 open import Effect.Monad
 open RawMonad {{...}}
@@ -306,12 +314,12 @@ dec-hint tb (n , ty) = do
 
 -- A proof of the problem is a closed term over its binders: the
 -- sorts, functions and hints, then the variables and premises of the
--- goal.  The terms for the first three are `keys`, the binders of the
--- goal are `goal`.
+-- goal.  `keys` are the first three with their terms, `goal` are the
+-- binders of the goal.
 record Problem : Set where
   field
     smt : List Smt
-    keys : List Term
+    keys : Table
     goal : List (String × Kind)
 
 problem : Type → List Term → TC Problem
@@ -325,11 +333,87 @@ problem goal hs = do
   let tf = name-all "zf" 0 fs
   let tb = ts L.++ tf
   decs ← mapM (dec-symbol tb) tf
-  axs ← mapM (dec-hint tb) (L.zip (L.map proj₂ (name-all "za" 0 hs)) htys)
+  let ta = name-all "za" 0 hs
+  axs ← mapM (dec-hint tb) (L.zip (L.map proj₂ ta) htys)
   g ← tr-formula tb (λ i → "zk" S.++ show i) (λ i → "zh" S.++ show i) goal
   let smt = L.map (λ (_ , s) → dec-sort s 0) ts L.++ decs L.++ axs
             L.++ [ assert-not "zg0" (Formula.vars g) (Formula.premises g) (Formula.conclusion g) ]
-  return (record { smt = smt ; keys = ss L.++ fs L.++ hs ; goal = Formula.binders g })
+  return (record { smt = smt ; keys = tb L.++ ta ; goal = Formula.binders g })
+
+-- The type of the proofs of a problem, over its opaque names:
+--
+--   (zs0 : Set) → (zf0 : zs0 → zs0 → zs0) → … → (za0 : ∀ (zb0 : zs0) → …) → …
+--     → (zk0 : zs0) → … → (zh0 : …) → … → conclusion
+--
+-- Printing is safe here: the names are ours, not Agda's.
+
+agda-exps : List Exp → List String
+
+agda-exp : Exp → String
+agda-exp (var x) = x
+agda-exp (const x) = x
+agda-exp (call "=" (a ∷ b ∷ [])) = agda-exp a S.++ " ≡ " S.++ agda-exp b
+agda-exp (call "or" (call "not" (p ∷ []) ∷ q ∷ [])) = "(" S.++ agda-exp p S.++ " → " S.++ agda-exp q S.++ ")"
+agda-exp (call f []) = f
+agda-exp (call f es) = "(" S.++ S.unwords (f ∷ agda-exps es) S.++ ")"
+
+agda-exps [] = []
+agda-exps (e ∷ es) = agda-exp e ∷ agda-exps es
+
+agda-forall : List Binder → Exp → String
+agda-forall [] e = agda-exp e
+agda-forall vs e = "∀ " S.++ S.unwords (L.map (λ (x , t) → "(" S.++ x S.++ " : " S.++ agda-exp t S.++ ")") vs)
+                   S.++ " → " S.++ agda-exp e
+
+-- the binders of the proofs and their types, and the conclusion
+proof-binders : List Smt → List (String × String) × String
+proof-binders [] = [] , "⊥"    -- no goal; `problem` always has one
+proof-binders (s ∷ ss) with proof-binders ss
+... | bs , c = case s of λ where
+  (dec-sort x _) → (x , "Set") ∷ bs , c
+  (dec-const x t) → (x , agda-exp t) ∷ bs , c
+  (dec-fun x as r) → (x , S.intersperse " → " (agda-exps (as L.++ [ r ]))) ∷ bs , c
+  (assert x vs e) → (x , agda-forall vs e) ∷ bs , c
+  (assert-not _ vs ps e) → L.map (λ (x , t) → x , agda-exp t) (vs L.++ ps) L.++ bs , agda-exp e
+  (dec-type x _) → bs , c
+
+proof-type : Problem → String
+proof-type p = let bs , c = proof-binders (Problem.smt p) in
+  S.concat (L.map (λ (x , t) → "(" S.++ x S.++ " : " S.++ t S.++ ") → ") bs) S.++ c
+
+-- the variables of kind k among the binders bs of the goal, under bs
+locals : Kind → List (String × Kind) → List Term
+locals k bs = go (L.length bs) bs
+  where
+    go : ℕ → List (String × Kind) → List Term
+    go (suc n) ((_ , k′) ∷ bs) = (case (k , k′) of λ where
+      (sorted , sorted) → [ var n [] ]
+      (premise , premise) → [ var n [] ]
+      _ → []) L.++ go n bs
+    go _ _ = []
+
+-- the problem for a hole
+hole-problem : Hints → Term → TC Problem
+hole-problem hints hole = do
+  goal ← inferType hole >>= normalise
+  hs ← split-hints <$> quoteTC hints
+  problem goal hs
+
+-- t applied to more arguments
+apply-to : Term → List Term → TC Term
+apply-to (def f as) ts = return (def f (as L.++ L.map vArg ts))
+apply-to (var i as) ts = return (var i (as L.++ L.map vArg ts))
+apply-to t _ = typeError (strErr "expected a name or a variable, found " ∷ termErr t ∷ [])
+
+-- Fill a hole with a proof pf of the problem, applied to the terms of
+-- the symbols and hints, and to the goal's binders
+fill : Problem → Term → Term → TC ⊤
+fill p pf hole = do
+  let bs = Problem.goal p
+  let n = L.length bs
+  t ← apply-to (weaken n pf) (L.map (weaken n ∘ proj₁) (Problem.keys p)
+                              L.++ locals sorted bs L.++ locals premise bs)
+  unify hole (L.foldr (λ (x , _) t → lam visible (abs x t)) t bs)
 
 macro
   -- The problem as text:  smt-problem (∀ x → x + ze ≡ x) (neutl ∷ [])
@@ -340,8 +424,34 @@ macro
     p ← problem goal hs
     unify hole (lit (string (print-prog (Problem.smt p))))
 
+  -- In a hole: fail with the problem and, as comments, the terms its
+  -- symbols stand for and the beginning of a proof to paste:
+  --
+  --   proof : (zs0 : Set) → … → conclusion
+  --   proof zs0 … =
+  --     <the body of the proof>
+  --
+  -- and then use it with  apply-proof proof hints.
+  vampire-problem : Hints → Term → TC ⊤
+  vampire-problem hints hole = do
+    p ← hole-problem hints hole
+    let bs , _ = proof-binders (Problem.smt p)
+    typeError (strErr (print-prog (Problem.smt p))
+               ∷ L.concatMap (λ (k , s) → strErr ("\n; " S.++ s S.++ " = ") ∷ termErr k ∷ [])
+                             (Problem.keys p)
+               L.++ strErr "\n; proof : " ∷ strErr (proof-type p)
+                  ∷ strErr ("\n; proof " S.++ S.unwords (L.map proj₁ bs) S.++ " =")
+                  ∷ strErr "\n; then use it with  apply-proof proof hints" ∷ [])
+
+  -- In a hole: apply a proof p of the problem to the terms of its
+  -- symbols, the hints and the goal's binders.  p is usually pasted by
+  -- hand, or imported.
+  apply-proof : Term → Hints → Term → TC ⊤
+  apply-proof pf hints hole = do
+    p ← hole-problem hints hole
+    fill p pf hole
+
 module Test where
-  open import Function using (_∘_)
 
   -- top-level postulates
   module Postulates where
