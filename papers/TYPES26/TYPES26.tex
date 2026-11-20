@@ -1,0 +1,197 @@
+\documentclass[a4paper,anonymous,UKenglish,cleveref,autoref]{lipics-v2021}
+%This is a template for producing LIPIcs articles.
+%See lipics-v2021-authors-guidelines.pdf for further information.
+%for A4 paper format use option "a4paper", for US-letter use option "letterpaper"
+%for british hyphenation rules use option "UKenglish", for american hyphenation rules use option "USenglish"
+%for section-numbered lemmas etc., use "numberwithinsect"
+%for enabling cleveref support, use "cleveref"
+%for enabling autoref support, use "autoref"
+%for anonymousing the authors (e.g. for double-blind review), add "anonymous"
+%for enabling thm-restate support, use "thm-restate"
+%for enabling a two-column layout for the author/affilation part (only applicable for > 6 authors), use "authorcolumns"
+%for producing a PDF according the PDF/A standard, add "pdfa"
+
+%\pdfoutput=1 %uncomment to ensure pdflatex processing (mandatatory e.g. to submit to arXiv)
+%\hideLIPIcs  %uncomment to remove references to LIPIcs series (logo, DOI, ...), e.g. when preparing a pre-final version to be uploaded to arXiv or another public repository
+
+% \nolinenumbers
+
+\usepackage[utf8]{inputenc}
+
+% Add definitions for abbreviations like e.g.; i.e; etc. with
+% correct spacing depending on the parameters.  In this case
+% `all' exposes all the definitions of the package, and `british'
+% makes sure that there is no comma after e.g. or i.e.
+\usepackage[all,british]{foreign}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{bbold} % For extended blackboard bold symbols
+\usepackage{fancyvrb}
+\usepackage{tcolorbox}
+\usepackage{mathpartir}
+\usepackage{xspace}
+\usepackage[disable]{todonotes}
+\usepackage{cancel}
+\usepackage{stackengine} % for \RaU
+
+% Agda-related definitions
+\usepackage{varwidth}
+\newcommand\codeblock[1]{%
+  %{\fbox{\begin{varwidth}{0.9\textwidth}#1\end{varwidth}}}
+  {\begin{varwidth}{0.9\textwidth}#1\end{varwidth}}
+} 
+\usepackage{agda}
+
+\usepackage{newunicodechar}
+
+
+\newcommand{\AD}[1]{\AgdaDatatype{#1}}
+\newcommand{\AC}[1]{\AgdaInductiveConstructor{#1}}
+\newcommand{\AF}[1]{\AgdaFunction{#1}}
+\newcommand{\AB}[1]{\AgdaBound{#1}}
+\newcommand{\AK}[1]{\AgdaKeyword{#1}}
+\newcommand{\AR}[1]{\AgdaField{#1}}
+\newcommand{\AM}[1]{\AgdaMacro{#1}}
+\newcommand{\AN}[1]{\AgdaNumber{#1}}
+\newcommand{\AS}[1]{\AgdaString{#1}}
+
+\newunicodechar{∀}{\ensuremath{\forall}}
+\newunicodechar{∃}{\ensuremath{\exists}}
+\newunicodechar{≡}{\ensuremath{\equiv}}
+\newunicodechar{≈}{\ensuremath{\approx}}
+\newunicodechar{≟}{\ensuremath{\stackrel{?}{=}}}
+\newunicodechar{′}{{'}}
+\newunicodechar{∷}{\ensuremath{\dblcolon}}
+\newunicodechar{⊤}{\ensuremath{\top}}
+
+
+\newunicodechar{₀}{\ensuremath{_0}}
+\newunicodechar{₁}{\ensuremath{_1}}
+\newunicodechar{₂}{\ensuremath{_2}}
+\newunicodechar{₃}{\ensuremath{_3}}
+\newunicodechar{₄}{\ensuremath{_4}}
+\newunicodechar{₅}{\ensuremath{_5}}
+\newunicodechar{₆}{\ensuremath{_6}}
+\newunicodechar{₇}{\ensuremath{_7}}
+\newunicodechar{₈}{\ensuremath{_8}}
+\newunicodechar{₉}{\ensuremath{_9}}
+\newunicodechar{ι}{\ensuremath{\iota}}
+\newunicodechar{ₗ}{\ensuremath{_l}}
+\newunicodechar{ₐ}{\ensuremath{_a}}
+\newunicodechar{ₖ}{\ensuremath{_k}}
+\newunicodechar{ᵢ}{\ensuremath{_i}}
+\newunicodechar{ⱼ}{\ensuremath{_j}}
+\newunicodechar{ᵥ}{\ensuremath{_v}}
+\newunicodechar{ₕ}{\ensuremath{_h}}
+\newunicodechar{ₚ}{\ensuremath{_p}}
+\newunicodechar{ₛ}{\ensuremath{_s}}
+\newunicodechar{ₒ}{\ensuremath{_o}}
+\newunicodechar{ₙ}{\ensuremath{_n}}
+\newunicodechar{ᵣ}{\ensuremath{_r}}
+
+\newunicodechar{ⁿ}{\ensuremath{^n}}
+\newunicodechar{ᶠ}{\ensuremath{^f}}
+\newunicodechar{ᶜ}{\ensuremath{^c}}
+\newunicodechar{ʳ}{\ensuremath{^r}}
+\newunicodechar{ˡ}{\ensuremath{^l}}
+\newunicodechar{ᵛ}{\ensuremath{^v}}
+\newunicodechar{ᵉ}{\ensuremath{^e}}
+\newunicodechar{ℕ}{\ensuremath{\mathbb{N}}}
+\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}
+\newunicodechar{ℂ}{\ensuremath{\mathbb{C}}}
+\newunicodechar{𝔽}{\ensuremath{\mathbb{F}}}
+\newunicodechar{𝟘}{\ensuremath{\mathbb{0}}}
+\newunicodechar{𝟙}{\ensuremath{\mathbb{1}}}
+
+\newunicodechar{π}{\ensuremath{\pi}}
+\newunicodechar{ω}{\ensuremath{\omega}}
+
+
+\bibliographystyle{plainurl}% the mandatory bibstyle
+
+\title{When Agda met Vampire}
+%\titlerunning{Dummy short title} %TODO optional, please use if title is longer than one line
+
+\author{Artjoms \v{S}inkarovs}{Electronics and Computer Science, University of Southampton, UK}{a.sinkarovs@soton.ac.uk}{https://orcid.org/0000-0003-3292-2985}{[funding]} %TODO mandatory, please use full name; only 1 author per \author macro; first two parameters are mandatory, other parameters can be empty. Please provide at least the name of the affiliation and the country. The full address is optional. Use additional curly braces to indicate the correct name splitting when the last name consists of multiple name parts.
+\author{Michael Rawson}{Electronics and Computer Science, University of Southampton, UK}{michael@rawsons.uk}{https://orcid.org/0000-0001-7834-1567}{[funding]}
+
+\authorrunning{A. \v{S}inkarovs and M. Rawson} %TODO mandatory. First: Use abbreviated first/middle names. Second (only in severe cases): Use first author plus 'et al.'
+
+\Copyright{Artjoms \v{S}inkarovs and Michael Rawson} %TODO mandatory, please use full first names. LIPIcs license is "CC-BY";  http://creativecommons.org/licenses/by/3.0/
+
+\ccsdesc[100]{\textcolor{red}{Replace ccsdesc macro with valid one}} %TODO mandatory: Please choose ACM 2012 classifications from https://dl.acm.org/ccs/ccs_flat.cfm 
+
+\keywords{dependent type theory, constructive logic, automated theorem proving, first-order logic, Agda, Vampire} %TODO mandatory; please add comma-separated list of keywords
+
+\category{} %optional, e.g. invited paper
+
+\relatedversion{} %optional, e.g. full version hosted on arXiv, HAL, or other respository/website
+%\relatedversiondetails[linktext={opt. text shown instead of the URL}, cite=DBLP:books/mk/GrayR93]{Classification (e.g. Full Version, Extended Version, Previous Version}{URL to related version} %linktext and cite are optional
+
+%\supplement{}%optional, e.g. related research data, source code, ... hosted on a repository like zenodo, figshare, GitHub, ...
+%\supplementdetails[linktext={opt. text shown instead of the URL}, cite=DBLP:books/mk/GrayR93, subcategory={Description, Subcategory}, swhid={Software Heritage Identifier}]{General Classification (e.g. Software, Dataset, Model, ...)}{URL to related version} %linktext, cite, and subcategory are optional
+
+%\funding{(Optional) general funding statement \dots}%optional, to capture a funding statement, which applies to all authors. Please enter author specific funding statements as fifth argument of the \author macro.
+
+\acknowledgements{We would like to thank Mario Carneiro for introducing us to the proof-transform technique used here.}%optional
+
+%\nolinenumbers %uncomment to disable line numbering
+
+%Editor-only macros:: begin (do not touch as author)%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\EventEditors{John Q. Open and Joan R. Access}
+\EventNoEds{2}
+\EventLongTitle{42nd Conference on Very Important Topics (CVIT 2016)}
+\EventShortTitle{CVIT 2016}
+\EventAcronym{CVIT}
+\EventYear{2016}
+\EventDate{December 24--27, 2016}
+\EventLocation{Little Whinging, United Kingdom}
+\EventLogo{}
+\SeriesVolume{42}
+\ArticleNo{23}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+\newcommand{\vampire}{\textsc{Vampire}\xspace}
+\newcommand{\mgu}{\mathrm{mgu}}
+\newcommand{\pa}{\vdash_{\mathrm{PA}}}
+\newcommand{\ha}{\vdash_{\mathrm{HA}}}
+
+\maketitle
+
+\begin{abstract}
+  Dependently-typed proof assistants furnish expressive foundations for
+  mechanised mathematics and verified software.
+  However, automation for these systems has been either modest in scope or complex in implementation.
+  We aim to improve the situation by integrating proof assistants with automated theorem
+  provers (ATPs) in a simple way, while preserving the correctness guarantees of the former.
+  %
+  A central difficulty arises from the fact that most ATPs operate in classical
+  first‑order logic, whereas these proof assistants are grounded in constructive
+  dependent type theory. We identify an expressive fragment of both
+  languages---essentially equational Horn---that admits sound, straightforward translations in both directions.
+  %
+  The approach produces a prototype system for Agda forwarding
+  proof obligations to the ATP \vampire, then transforming the resulting classical
+  proof into a constructive proof term that Agda can type‑check. The
+  prototype automatically derives proofs concerning the properties of a complex field equipped with roots of unity,
+  which took professional Agda developers two full days to complete.
+  The required engineering effort is modest, and we anticipate that the
+  methodology will extend readily to other ATPs and proof assistants.
+\end{abstract}
+
+\input{intro}
+\input{background}
+\input{method}
+\input{latex/running-example}
+\input{discussion}
+\input{related}
+\input{conclusions}
+
+\paragraph*{Statement on Large Language Models}
+None of the results or the content here are produced by LLM. However, we did employ tools to spell‑ and style‑check human‑written text, with careful inspection of the outcomes.
+
+\bibliography{TYPES26}
+\end{document}

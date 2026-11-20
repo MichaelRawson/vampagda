@@ -1,0 +1,59 @@
+\section{Related Work}
+Combining automated and interactive theorem proving is a relatively young idea.
+Ahrendt et al~\cite{ahrendt} are prescient in their assessment of the promise and challenges involved.
+It is encouraging that of six challenges they identify in their Section 2, two are completely solved,
+significant progress has been made on large theories and inductive reasoning,
+and only mismatched logic and lack of specialisation to the target domain remain unresolved.
+Various approaches were tried around this time, including Tammet and Smith's experiments with Gandalf, ALF, and the Horn fragment~\cite{alf-hammer}, closely related to our own.
+
+Today, Isabelle's \emph{sledgehammer}~\cite{sledgehammer} is the archetypal hammer:
+the system selects premises from the prover library, exports goals and premises to a variety of ATPs~\cite{hammer-provers},
+retrieves the required premises from the ATP proofs, and finally uses internal automation to recover a certified proof.
+Recent work~\cite{smtisabelle} recovers very fine-grained proofs from SMT solvers, and in a curious turn of events it was also shown that external ATPs are not crucial for Sledgehammer~\cite{sledgehammering-without-atps}.
+In a similar vein, we could also mention HOL(y)Hammer~\cite{holyhammer}, \textsf{MizAR}~\cite{mizar}, and the recent first hammer for Metamath~\cite{metamath-hammer}.
+
+Moving to the dependently-typed world,
+CoqHammer~\cite{coqhammer} adapts the hammer paradigm to Rocq's calculus of inductive
+constructions: it translates Rocq goals to first‑order ATPs, employs heuristic
+and machine‑learned premise selection, and uses internal reconstruction
+procedures (often involving proof search) to obtain constructive
+proofs. SMTCoq~\cite{smtcoq} adopts a more conservative strategy by importing
+and checking SMT/SAT proofs inside Rocq, thereby providing strong trust guarantees
+at the cost of greater restriction on the back ends. Both
+projects exemplify the substantial reconciliation machinery required when
+external tools assume classical reasoning but the host system is constructive.
+Work in Lean~\cite{leanhammer,leanauto} shows active efforts to bring
+ATP automation to contemporary proof assistants: these projects combine
+translation, premise selection and partial reconstruction, and investigate the
+trade‑off between lightweight translation layers and deeper kernel integration.
+
+\iffalse
+%MR: gotta cut something...
+Why3 provides a practical intermediate layer: the WhyML language expresses
+specifications and verification conditions which are translated to a variety of
+back‑end provers (automated and interactive) and discharged automatically
+\cite{why3}. Why3 exemplifies a low‑invasion, multi‑backend approach that
+reduces the need for invasive changes to the host environment.
+
+There exists a large family of ATPs similar in usage to Vampire (for example,
+E, Z3, Leo‑III and Zipperposition). They differ in the logics and proof calculi
+they implement (ranging from first‑order logic with extensions to higher‑order
+logic) and in the search techniques they employ (SMT solving, superposition,
+tableau, paramodulation, etc.). Any of these systems can serve as a hammer back
+end; the principal engineering challenge is establishing sound, practical
+translations to and from the host prover. For surveys and in‑depth comparisons
+of ATPs and their capabilities see~\cite{hammer-provers}.
+\fi
+
+Agda‑specific work is scarce. The
+closest integrates Waldmeister~\cite{struth-agda-atp}, identifying (as we do)
+a representable sub‑language and translating problems to Waldmeister
+and proofs back. Unlike our reflection‑based
+approach, that project encodes the sub‑language explicitly within Agda (giving
+it semantics and defining syntactic translations), which provides a precise
+specification of the fragment but imposes a substantial manual encoding burden
+on users and maintainers.
+Agda's built‑in automatic search (historically \emph{Agsy})
+attempts to synthesise inhabitants for a goal type and is effective
+for simple cases, but it rarely suffices where non‑trivial composition of
+premises or sophisticated search is required.

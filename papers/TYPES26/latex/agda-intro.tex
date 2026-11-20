@@ -1,0 +1,470 @@
+\subsection{\label{sec:agda-intro}The Agda Proof Assistant}
+\begin{code}[hide]%
+\>[0]\AgdaComment{--\ module\ papers.TYPES26.agda-intro\ where}\<%
+\\
+\>[0]\AgdaKeyword{module}\AgdaSpace{}%
+\AgdaModule{\AgdaUnderscore{}}\AgdaSpace{}%
+\AgdaKeyword{where}\<%
+\\
+\>[0]\AgdaKeyword{module}\AgdaSpace{}%
+\AgdaModule{Intro}\AgdaSpace{}%
+\AgdaKeyword{where}\<%
+\\
+\>[0][@{}l@{\AgdaIndent{0}}]%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaKeyword{import}\AgdaSpace{}%
+\AgdaModule{Data.Nat}\AgdaSpace{}%
+\AgdaKeyword{hiding}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaOperator{\AgdaFunction{\AgdaUnderscore{}<\AgdaUnderscore{}}}\AgdaSymbol{)}\<%
+\\
+%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaKeyword{import}\AgdaSpace{}%
+\AgdaModule{Data.Unit}\<%
+\end{code}
+
+Agda is both a dependently typed functional programming language and a
+proof assistant, offering an interactive environment for writing and
+checking formal proofs.  It provides inductive families, analogous to
+Haskell's GADTs, but with indices that may be values as well as types.
+The system is founded on intuitionistic type theory, a framework for
+constructive mathematics developed by Per Martin‑L\"of.  It shares many
+characteristics with other dependently typed proof assistants such as
+Rocq, Idris and Lean.  The following is a concise overview of the
+constructs necessary for the remainder of the paper; accessible
+introductions are available online.\footnote{See \url{https://agda.readthedocs.io/en/latest/getting-started/tutorial-list.html}.}
+
+We begin with a simple algebraic data type: binary trees, \AD{Tree}, with
+two constructors.  \AC{leaf} takes no arguments, while \AC{node} takes two
+arguments, both of type \AF{Tree}.  Functions on such data types are
+typically defined by recursion and pattern matching; for example:
+\begin{mathpar}
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaKeyword{data}\AgdaSpace{}%
+\AgdaDatatype{Tree}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaPrimitive{Set}\AgdaSpace{}%
+\AgdaKeyword{where}\<%
+\\
+\>[2][@{}l@{\AgdaIndent{0}}]%
+\>[4]\AgdaInductiveConstructor{leaf}%
+\>[10]\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{Tree}\<%
+\\
+%
+\>[4]\AgdaInductiveConstructor{node}%
+\>[10]\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{Tree}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Tree}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Tree}\<%
+\end{code}
+}
+\and
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaFunction{size}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{Tree}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\<%
+\\
+%
+\>[2]\AgdaFunction{size}\AgdaSpace{}%
+\AgdaInductiveConstructor{leaf}%
+\>[19]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaNumber{1}\<%
+\\
+%
+\>[2]\AgdaFunction{size}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{node}\AgdaSpace{}%
+\AgdaBound{l}\AgdaSpace{}%
+\AgdaBound{r}\AgdaSymbol{)}%
+\>[19]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaNumber{1}\AgdaSpace{}%
+\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
+\AgdaFunction{size}\AgdaSpace{}%
+\AgdaBound{l}\AgdaSpace{}%
+\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
+\AgdaFunction{size}\AgdaSpace{}%
+\AgdaBound{r}\<%
+\end{code}
+}
+\end{mathpar}
+Under the Curry–Howard correspondence one may view \AF{Tree} as a
+primitive proposition whose values are its proofs; in our translation,
+however, such simple data types will correspond to terms rather than to
+logical propositions.
+
+The key feature of Agda is dependent types.  The following \AF{Path} type is
+indexed by a \AF{Tree} and represents all valid paths in the given tree:
+\begin{mathpar}
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaKeyword{data}\AgdaSpace{}%
+\AgdaDatatype{Path}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{Tree}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaPrimitive{Set}\AgdaSpace{}%
+\AgdaKeyword{where}\<%
+\\
+\>[2][@{}l@{\AgdaIndent{0}}]%
+\>[4]\AgdaInductiveConstructor{done}%
+\>[11]\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaSymbol{∀}\AgdaSpace{}%
+\AgdaSymbol{\{}\AgdaBound{t}\AgdaSymbol{\}}%
+\>[22]\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Path}\AgdaSpace{}%
+\AgdaBound{t}\<%
+\\
+%
+\>[4]\AgdaInductiveConstructor{left}%
+\>[11]\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaSymbol{∀}\AgdaSpace{}%
+\AgdaSymbol{\{}\AgdaBound{l}\AgdaSpace{}%
+\AgdaBound{r}\AgdaSymbol{\}}%
+\>[22]\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Path}\AgdaSpace{}%
+\AgdaBound{l}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Path}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{node}\AgdaSpace{}%
+\AgdaBound{l}\AgdaSpace{}%
+\AgdaBound{r}\AgdaSymbol{)}\<%
+\\
+%
+\>[4]\AgdaInductiveConstructor{right}%
+\>[11]\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaSymbol{∀}\AgdaSpace{}%
+\AgdaSymbol{\{}\AgdaBound{l}\AgdaSpace{}%
+\AgdaBound{r}\AgdaSymbol{\}}%
+\>[22]\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Path}\AgdaSpace{}%
+\AgdaBound{r}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Path}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{node}\AgdaSpace{}%
+\AgdaBound{l}\AgdaSpace{}%
+\AgdaBound{r}\AgdaSymbol{)}\<%
+\end{code}
+}
+\and
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaFunction{length}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaSymbol{∀}\AgdaSpace{}%
+\AgdaSymbol{\{}\AgdaBound{t}\AgdaSymbol{\}}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{Path}\AgdaSpace{}%
+\AgdaBound{t}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\<%
+\\
+%
+\>[2]\AgdaFunction{length}\AgdaSpace{}%
+\AgdaInductiveConstructor{done}%
+\>[20]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaNumber{0}\<%
+\\
+%
+\>[2]\AgdaFunction{length}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{left}\AgdaSpace{}%
+\AgdaBound{p}\AgdaSymbol{)}%
+\>[20]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaNumber{1}\AgdaSpace{}%
+\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
+\AgdaFunction{length}\AgdaSpace{}%
+\AgdaBound{p}\<%
+\\
+%
+\>[2]\AgdaFunction{length}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{right}\AgdaSpace{}%
+\AgdaBound{p}\AgdaSymbol{)}%
+\>[20]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaNumber{1}\AgdaSpace{}%
+\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
+\AgdaFunction{length}\AgdaSpace{}%
+\AgdaBound{p}\<%
+\end{code}
+}
+\end{mathpar}
+\AD{Path} has three constructors that constrain the shape of its index:
+\AC{done}, which signals termination at the tree \AB{t}; and \AC{left} and
+\AC{right}, which descend into the left or right subtree respectively,
+when such subtrees exist.  The quantifier ∀ allows omission of explicit
+types for the quantified variables; arguments in braces are implicit and
+are not supplied during application or pattern matching.  The dependent
+function \AF{length} computes over \AF{Path} values in the same manner as
+over ordinary algebraic data types.
+
+Under Curry–Howard, dependent types such as \AF{Path} correspond to
+predicates: the predicate holds precisely when the corresponding type is
+inhabited.  A noteworthy distinction is that some Agda predicates are
+proof‑relevant (they may have many distinct inhabitants), whereas logical
+propositions are typically proof‑irrelevant.  Consequently, types like
+\AF{Path} admit multiple inhabitants that a function such as \AF{length}
+may distinguish; this behaviour has no exact analogue in traditional
+predicate logic.
+
+When a predicate is propositional (that is, it has at most one
+inhabitant), the logical proof and the Agda programme are interchangeable.
+We confine our attention in this work to such propositions.  As an
+example, consider \AD{IsEven} and propositional equality:
+\begin{mathpar}
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaKeyword{data}\AgdaSpace{}%
+\AgdaDatatype{IsEven}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaPrimitive{Set}\AgdaSpace{}%
+\AgdaKeyword{where}\<%
+\\
+\>[2][@{}l@{\AgdaIndent{0}}]%
+\>[4]\AgdaInductiveConstructor{zero}%
+\>[10]\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{IsEven}\AgdaSpace{}%
+\AgdaNumber{0}\<%
+\\
+%
+\>[4]\AgdaInductiveConstructor{suc}%
+\>[10]\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaSymbol{∀}\AgdaSpace{}%
+\AgdaSymbol{\{}\AgdaBound{n}\AgdaSymbol{\}}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{IsEven}\AgdaSpace{}%
+\AgdaBound{n}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{IsEven}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaNumber{2}\AgdaSpace{}%
+\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
+\AgdaBound{n}\AgdaSymbol{)}\<%
+\end{code}
+}
+\and
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaKeyword{data}\AgdaSpace{}%
+\AgdaOperator{\AgdaDatatype{\AgdaUnderscore{}≡\AgdaUnderscore{}}}\AgdaSpace{}%
+\AgdaSymbol{\{}\AgdaBound{A}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaPrimitive{Set}\AgdaSymbol{\}}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaBound{x}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaBound{A}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaBound{A}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaPrimitive{Set}\<%
+\\
+\>[2][@{}l@{\AgdaIndent{0}}]%
+\>[3]\AgdaKeyword{where}\<%
+\\
+\>[3][@{}l@{\AgdaIndent{0}}]%
+\>[4]\AgdaInductiveConstructor{refl}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaBound{x}\AgdaSpace{}%
+\AgdaOperator{\AgdaDatatype{≡}}\AgdaSpace{}%
+\AgdaBound{x}\<%
+\end{code}
+}
+\end{mathpar}
+The type \AD{\_≡\_} asserts that two terms are equal when they reduce to
+the same normal form; we translate this type as logical equality.
+
+Finally, Agda provides a reflection mechanism, which yields a syntactic
+representation (an abstract syntax tree) of internal terms --- a facility
+analogous to quotation in Lisp.  Reflection was introduced to support
+proof automation.  Since Agda lacks a separate tactic language, as found
+in Rocq or Lean, reflection permits tactics to be implemented directly in
+Agda.  One can quote a term to obtain its AST, manipulate the AST as
+required, and then unquote the AST to produce an Agda term; the ensuing
+unquotation invokes type checking, thereby ensuring that only well‑typed
+terms are constructed.  The sequel illustrates how reflection is used to
+construct a function \AF{foo} from an AST so that it coincides exactly
+with a specified reference definition \AF{foo′}.
+\vskip 5pt % this is evil but the times are hard
+\noindent
+\begin{code}[hide]%
+\>[0]\AgdaKeyword{module}\AgdaSpace{}%
+\AgdaModule{R}\AgdaSpace{}%
+\AgdaKeyword{where}\<%
+\\
+\>[0][@{}l@{\AgdaIndent{0}}]%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaKeyword{import}\AgdaSpace{}%
+\AgdaModule{Data.Nat}\<%
+\\
+%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaKeyword{import}\AgdaSpace{}%
+\AgdaModule{Data.List}\<%
+\\
+%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaKeyword{import}\AgdaSpace{}%
+\AgdaModule{Data.Product}\<%
+\\
+%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaKeyword{import}\AgdaSpace{}%
+\AgdaModule{Data.Unit}\<%
+\\
+%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaKeyword{import}\AgdaSpace{}%
+\AgdaModule{Reflection}\<%
+\\
+%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaModule{Clause}\<%
+\\
+%
+\>[2]\AgdaKeyword{open}\AgdaSpace{}%
+\AgdaModule{Pattern}\<%
+\end{code}
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaKeyword{pattern}\AgdaSpace{}%
+\AgdaInductiveConstructor{`ℕ}%
+\>[20]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaInductiveConstructor{def}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaKeyword{quote}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\<%
+\\
+%
+\>[2]\AgdaKeyword{pattern}\AgdaSpace{}%
+\AgdaInductiveConstructor{`zero}%
+\>[20]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaInductiveConstructor{con}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaKeyword{quote}\AgdaSpace{}%
+\AgdaInductiveConstructor{zero}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\<%
+\end{code}
+}
+%\and
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaKeyword{pattern}\AgdaSpace{}%
+\AgdaInductiveConstructor{`suc}\AgdaSpace{}%
+\AgdaBound{x}%
+\>[20]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaInductiveConstructor{con}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaKeyword{quote}\AgdaSpace{}%
+\AgdaInductiveConstructor{suc}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
+\AgdaBound{x}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
+\\
+%
+\>[2]\AgdaKeyword{pattern}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{\AgdaUnderscore{}`+\AgdaUnderscore{}}}\AgdaSpace{}%
+\AgdaBound{x}\AgdaSpace{}%
+\AgdaBound{y}%
+\>[20]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaInductiveConstructor{def}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaKeyword{quote}\AgdaSpace{}%
+\AgdaOperator{\AgdaPrimitive{\AgdaUnderscore{}+\AgdaUnderscore{}}}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
+\AgdaBound{x}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
+\AgdaBound{y}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
+\end{code}
+}
+
+We first define four \AK{patterns}, which resemble function definitions
+but may be used within pattern‑matching expressions, and then use them to
+construct the AST shown below:
+\vskip 5pt % yeah, this is evil too
+%\and
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaFunction{foo}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\<%
+\\
+%
+\>[2]\AgdaKeyword{unquoteDef}\AgdaSpace{}%
+\AgdaFunction{foo}\AgdaSpace{}%
+\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaPostulate{defineFun}\AgdaSpace{}%
+\AgdaFunction{foo}\<%
+\\
+\>[2][@{}l@{\AgdaIndent{0}}]%
+\>[5]\AgdaSymbol{(}\AgdaSpace{}%
+\AgdaInductiveConstructor{clause}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
+\AgdaInductiveConstructor{`zero}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaInductiveConstructor{`zero}\<%
+\\
+%
+\>[5]\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{clause}\AgdaSpace{}%
+\AgdaSymbol{((}\AgdaString{"x"}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{,}}\AgdaSpace{}%
+\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
+\AgdaInductiveConstructor{`ℕ}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSymbol{)}%
+\>[189I]\AgdaSymbol{(}\AgdaInductiveConstructor{vArg}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{`suc}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{var}\AgdaSpace{}%
+\AgdaNumber{0}\AgdaSymbol{))}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
+\\
+\>[.][@{}l@{}]\<[189I]%
+\>[37]\AgdaSymbol{(}\AgdaInductiveConstructor{var}\AgdaSpace{}%
+\AgdaNumber{0}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{`+}}\AgdaSpace{}%
+\AgdaInductiveConstructor{var}\AgdaSpace{}%
+\AgdaNumber{0}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaOperator{\AgdaInductiveConstructor{∷}}\AgdaSpace{}%
+\AgdaInductiveConstructor{[]}\AgdaSpace{}%
+\AgdaSymbol{)}\<%
+\end{code}
+}
+%\and
+\codeblock{\begin{code}%
+%
+\>[2]\AgdaFunction{foo′}\AgdaSpace{}%
+\AgdaSymbol{:}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\AgdaSpace{}%
+\AgdaSymbol{→}\AgdaSpace{}%
+\AgdaDatatype{ℕ}\<%
+\\
+%
+\>[2]\AgdaFunction{foo′}\AgdaSpace{}%
+\AgdaInductiveConstructor{zero}%
+\>[15]\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaInductiveConstructor{zero}\<%
+\\
+%
+\>[2]\AgdaFunction{foo′}\AgdaSpace{}%
+\AgdaSymbol{(}\AgdaInductiveConstructor{suc}\AgdaSpace{}%
+\AgdaBound{x}\AgdaSymbol{)}\AgdaSpace{}%
+\AgdaSymbol{=}\AgdaSpace{}%
+\AgdaBound{x}\AgdaSpace{}%
+\AgdaOperator{\AgdaPrimitive{+}}\AgdaSpace{}%
+\AgdaBound{x}\<%
+\end{code}
+}
+%\end{mathpar}
+%\todo[inline]{Feels like you meant to say something here?}

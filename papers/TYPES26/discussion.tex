@@ -1,0 +1,59 @@
+\section{Discussion and Future Work}
+\label{sec:discussion}
+While we think our prototype shows considerable promise, it is not yet a full hammer-style system for Agda.
+It is plainly missing a premise selector and some automation to execute a complete round-trip.
+Agda's reflection API already
+exposes facilities such as \texttt{execTC} for running external commands and
+\texttt{checkFromStringTC} for parsing results, so full automation of these
+steps is feasible within the existing framework.
+Additionally, the following improvements would improve the technology further to obtain a robust, high-quality hammer.
+
+\paragraph*{Full Clausal Logic}
+The current prototype insists on Horn clauses, both in the input and in proofs.
+However, full clausal logic seems achievable with a doubly-negated representation~\cite{burel}, and \cref{sec:friedman} corroborates this hypothesis.
+This would not only allow richer types to be exported from Agda, but also permit more \vampire proofs.
+In particular, \vampire already has support for various kinds of inductive reasoning~\cite{vampire-induction}, but the proofs cannot currently be recovered as they leave the Horn fragment, even on Horn inputs.
+Note that we cannot throw the baby out with the bathwater: \vampire's frontend will happily perform classical operations like simplifying $\lnot \lnot P$ to $P$, so a clausal input form remains necessary.
+
+\paragraph*{A Larger Slice of Agda}
+However, this does not preclude performing a more elaborate translation
+from rich Agda types to \vampire clauses.
+We intend to broaden the fragment of Agda that can be translated and
+reconstructed. In particular, supporting parameterised types and indexed
+families is important. It is common practice to translate inductive families
+into parameterised types together with propositional equalities for certain
+constructors; work on indexed containers~\cite{indexed-cont} and
+descriptors~\cite{descriptors} makes this idea precise.
+We also wish to support term synthesis for proof‑relevant types~\cite{proof-relevant-horn}.
+For example, synthesising an inhabitant of type $\mathbb{N}$ can
+be reduced to a Vampire goal \texttt{nat}.
+This would then be provable using an \emph{axiom} \texttt{zero}.
+CoqHammer~\cite{coqhammer} and Lean‑auto~\cite{leanauto} demonstrate that
+more elaborate translations for more of Agda are feasible, but the details need to be reconciled
+with the approach taken here.
+\todo{Fit Harrop in here somehow?}
+
+\paragraph*{Readable Proofs}
+The generated proofs mirror \vampire's proofs, producing one Agda definition for each step of a \vampire proof.
+This is ideal for inspecting the result and diagnosing problems, but often very verbose.
+We already apply some simplification during generation, but further work on a ``proof prettifier'' would substantially improve usability.
+Normalising proofs works, but produces very large terms ---
+as expected from what is effectively cut-elimination.
+Our aim is a sensible
+middle ground that produces proofs resembling those a human would write.
+\iffalse
+% MR: this stuff's interesting, but to me it's the least critical for the paper and we are short on space.
+At
+present our simplification exploits algebraic identities for propositional
+equality, such as \texttt{sym (sym x) = x}. When we extend support to other
+relations or to proof‑relevant constructions, it will probably be necessary to
+specify a separate collection of normalisation/beautification axioms distinct
+from those required for the proof itself.
+
+Supporting Agda features such as records and parameterised modules exposed a
+number of technical issues, notably concerning name management in the
+reflection API and the correct encoding of parameterised types and fields. Some
+of these problems arise from idiosyncrasies in Agda's reflection naming and
+scoping conventions and have required work‑arounds; we reported one such issue
+as a bug to the Agda developers.
+\fi
