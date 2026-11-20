@@ -21,7 +21,10 @@ so these need neither `--allow-exec` nor the executables file.
 - `ManualRecord.agda`: a hole inside a clause, with record fields, local
   variables and a local hypothesis.
 
-These fail on purpose:
+These fail on purpose, with the error in their `-- expect-error:` line:
 
 - `Fail.agda`: a non-theorem; Vampire finds no proof.
 - `FailDep.agda`: a dependent sort (`Vec V n`), rejected before Vampire runs.
+
+`../tools/test.sh` checks all of these and `../Problem.agda` from scratch;
+`../tools/test.sh --no-provers` only those without `--allow-exec`.

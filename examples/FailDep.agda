@@ -1,6 +1,7 @@
 {-# OPTIONS --allow-exec #-}
 -- Dependent sorts are outside the fragment: the sort Vec V n mentions
 -- the bound n, so the macro stops with an error before calling Vampire.
+-- expect-error: depends on a variable bound in the formula
 module FailDep where
 
 open import Relation.Binary.PropositionalEquality
