@@ -6,7 +6,7 @@
 -- makes a writable one with these lines.
 
 -- Each line is the path of a program.  Agda code refers to a program by
--- its file name only (vampire, ising, ising-term.py), and this file says
+-- its file name only (vampire, ising), and this file says
 -- where that program is: adjust the paths to your machine, keeping the
 -- file names.  ~ and $VARIABLES are expanded (an unset variable expands
 -- to nothing); a bare name is not looked up on PATH.  The file names must
@@ -15,8 +15,5 @@
 -- Vampire (a recent build, e.g. master)
 /usr/local/bin/vampire
 
--- isinglass: the ising script in its checkout
+-- isinglass (with the agda_term back end): the ising script in its checkout
 ~/src/isinglass/ising
-
--- turns isinglass's Agda module into an expression: tools/ in this repository
-/path/to/2025-agda-vampire/tools/ising-term.py

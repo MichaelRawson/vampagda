@@ -12,7 +12,7 @@
 --
 --   smt-problem goal hints   the problem as a String, e.g. for C-c C-n
 --   vampire-problem hints    in a hole: fails with the problem, the terms
---                            of its symbols and the beginning of a proof
+--                            of its symbols and how to prove it by hand
 --   apply-proof p hints      in a hole: a proof p of the problem (pasted
 --                            or imported) applied to these terms
 module Problem where
@@ -425,13 +425,14 @@ macro
     unify hole (lit (string (print-prog (Problem.smt p))))
 
   -- In a hole: fail with the problem and, as comments, the terms its
-  -- symbols stand for and the beginning of a proof to paste:
+  -- symbols stand for and how to prove it by hand: Vampire and isinglass
+  -- give the body of a definition
   --
   --   proof : (zs0 : Set) → … → conclusion
   --   proof zs0 … =
-  --     <the body of the proof>
+  --     <the output of  ising vampire agda_term>
   --
-  -- and then use it with  apply-proof proof hints.
+  -- to be used with  apply-proof proof hints.
   vampire-problem : Hints → Term → TC ⊤
   vampire-problem hints hole = do
     p ← hole-problem hints hole
@@ -439,9 +440,19 @@ macro
     typeError (strErr (print-prog (Problem.smt p))
                ∷ L.concatMap (λ (k , s) → strErr ("\n; " S.++ s S.++ " = ") ∷ termErr k ∷ [])
                              (Problem.keys p)
-               L.++ strErr "\n; proof : " ∷ strErr (proof-type p)
-                  ∷ strErr ("\n; proof " S.++ S.unwords (L.map proj₁ bs) S.++ " =")
-                  ∷ strErr "\n; then use it with  apply-proof proof hints" ∷ [])
+               L.++ L.map strErr
+                 ( "\n;"
+                 ∷ "\n; To prove the goal by hand:"
+                 ∷ "\n; 1. Save the lines above that start with ( as problem.smt2."
+                 ∷ "\n; 2. Prove it with Vampire and translate the proof to Agda with isinglass:"
+                 ∷ "\n;      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda_term"
+                 ∷ "\n; 3. Above this definition, add one of any name with the output of 2 indented as its body:"
+                 ∷ ("\n;      proof : " S.++ proof-type p)
+                 ∷ ("\n;      proof " S.++ S.unwords (L.map proj₁ bs) S.++ " =")
+                 ∷ "\n;        <the output of 2>"
+                 ∷ "\n;    _≡_, sym, trans and cong must be in scope there."
+                 ∷ "\n; 4. Replace vampire-problem by apply-proof, with the same hints:"
+                 ∷ "\n;      apply-proof proof hints" ∷ []))
 
   -- In a hole: apply a proof p of the problem to the terms of its
   -- symbols, the hints and the goal's binders.  p is usually pasted by
@@ -465,7 +476,9 @@ module Test where
       neutl : ∀ u → ze + u ≡ u
       negl : ∀ u → (- u) + u ≡ ze
 
-    _ : smt-problem (∀ u v → u + v ≡ v → u ≡ ze) (neutl ∷ negl ∷ assoc ∷ [])
+    p : String
+    p = smt-problem (∀ u v → u + v ≡ v → u ≡ ze) (neutl ∷ negl ∷ assoc ∷ [])
+    _ : p --smt-problem (∀ u v → u + v ≡ v → u ≡ ze) (neutl ∷ negl ∷ assoc ∷ [])
         ≡ S.intersperse "\n"
           ( "(declare-sort zs0 0)"
           ∷ "(declare-fun zf0 (zs0 zs0) zs0)"

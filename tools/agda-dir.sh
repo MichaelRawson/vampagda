@@ -11,7 +11,7 @@
 # existing DIR/executables is kept.
 #
 # The paths: VAMPIRE (default: vampire on the PATH) and ISING (default:
-# ~/src/isinglass/ising), tools/ising-term.py of this repository.
+# ~/src/isinglass/ising).
 set -e
 
 if [ $# -ne 1 ]; then
@@ -43,7 +43,6 @@ else
   ising=${ISING:-~/src/isinglass/ising}
   sed -e "s#^/usr/local/bin/vampire\$#$vampire#" \
       -e "s#^~/src/isinglass/ising\$#$ising#" \
-      -e "s#^/path/to/2025-agda-vampire/tools/#$tools/#" \
       "$tools/executables" > "$dir/executables"
   echo "wrote $dir/executables:"
   grep -v '^--' "$dir/executables" | grep . | sed 's/^/  /'

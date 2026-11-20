@@ -1,8 +1,8 @@
 # Examples for `by-vampire`
 
 Each file checks with `agda File.agda` in this directory, given the setup
-in `../Vampire.agda` (Vampire, isinglass and `../tools/ising-term.py` in
-Agda's executables file, see `../tools/executables`).
+in `../Vampire.agda` (Vampire and isinglass in Agda's executables file,
+see `../tools/executables`).
 
 - `Example.agda`: group lemmas over top-level postulates.
 - `Harder.agda`: group lemmas with longer proofs, from the left axioms.
@@ -12,6 +12,14 @@ Agda's executables file, see `../tools/executables`).
 - `WithLists.agda`: `Data.List` in scope next to the hints.
 - `CustomConfig.agda`: `by-vampire-with` a longer time limit, and without
   isinglass's optimisations.
+
+The manual path, with `vampire-problem` and `apply-proof` from
+`../Problem.agda`: the provers are run by hand and their proof is pasted,
+so these need neither `--allow-exec` nor the executables file.
+
+- `Manual.agda`: the steps, for a lemma over top-level postulates.
+- `ManualRecord.agda`: a hole inside a clause, with record fields, local
+  variables and a local hypothesis.
 
 These fail on purpose:
 

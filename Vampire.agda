@@ -4,11 +4,11 @@
 --   lemma : ∀ u v → u + v ≡ v → u ≡ ze
 --   lemma = by-vampire (neutl ∷ negl ∷ assoc ∷ [])
 --
--- The problem (see Problem) goes to Vampire, its proof to isinglass, and
--- isinglass's Agda proof to tools/ising-term.py, which prints the body
--- of the proof: an expression over the opaque names of the problem.  The
--- macro checks the type of the proofs, checks the body in the context of
--- its binders, declares the proof and fills the hole as apply-proof does.
+-- The problem (see Problem) goes to Vampire, and its proof to isinglass,
+-- whose agda_term back end prints the body of the proof: an expression
+-- over the opaque names of the problem.  The macro checks the type of the
+-- proofs, checks the body in the context of its binders, declares the
+-- proof and fills the hole as apply-proof does.
 --
 -- Setup: the programs of the Config listed in the executables file of
 -- Agda (see tools/executables), and {-# OPTIONS --allow-exec #-} where
@@ -49,7 +49,6 @@ record Config : Set where
     vampire-args : List String      -- besides the input and proof format
     isinglass : String
     optimise : Bool                 -- let isinglass simplify its proofs
-    converter : String              -- isinglass's module to an expression
 
 default-config : Config
 default-config = record
@@ -57,7 +56,6 @@ default-config = record
   ; vampire-args = "-t" ∷ "5" ∷ []
   ; isinglass = "ising"
   ; optimise = true
-  ; converter = "ising-term.py"
   }
 
 -- run a program, fail if its exit code is not 0
@@ -94,8 +92,7 @@ prove cfg problem = do
   if unsatisfiable out then return tt
     else typeError (strErr "Vampire found no proof:\n" ∷ strErr err ∷ strErr out ∷ [])
   let flags = if optimise then [ "--optimise" ] else []
-  ising ← run isinglass (flags L.++ "vampire" ∷ "agda" ∷ []) (proof-lines out)
-  run converter [] ising
+  run isinglass (flags L.++ "vampire" ∷ "agda_term" ∷ []) (proof-lines out)
   where open Config cfg
 
 -- prove the goal of a hole, declare the proof and fill the hole with it
