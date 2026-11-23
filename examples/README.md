@@ -13,6 +13,19 @@ see `../tools/executables`).
 - `CustomConfig.agda`: `by-vampire-with` a longer time limit, and without
   isinglass's optimisations.
 
+Keeping a proof, so that a lemma no longer runs the provers at every
+check: `print-vampire-proof "name" hints` writes the proof to a module of
+its own, `VampireProofs.<module>.<name>` (which needs `mkdir` and `tee` in
+the executables file too), and fails with the text to replace the call by,
+which applies the proof and imports its module locally.
+`apply-vampire-proof` gives `apply-proof M.proof hints` instead, for when
+Agda cannot read back the printed terms.
+
+- `Printed.agda`: the call, failing on purpose with the text; it writes
+  `VampireProofs/Printed/ze-uniq.agda`.
+- `Kept.agda`: the same lemma after the replacement; it needs neither
+  `--allow-exec` nor `Vampire`.
+
 The manual path, with `vampire-problem` and `apply-proof` from
 `../Problem.agda`: the provers are run by hand and their proof is pasted,
 so these need neither `--allow-exec` nor the executables file.

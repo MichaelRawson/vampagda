@@ -17,3 +17,8 @@
 
 -- isinglass (with the agda_term back end): the ising script in its checkout
 ~/src/isinglass/ising
+
+-- mkdir and tee, with which print-vampire-proof and apply-vampire-proof
+-- write a proof to its module (/bin/mkdir on macOS)
+/usr/bin/mkdir
+/usr/bin/tee
