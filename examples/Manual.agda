@@ -44,18 +44,12 @@ ze-uniq-proof zs0 zf0 zf1 zf2 za0 za1 za2 zk0 zk1 zh0 =
         (f2 : (x0 : zs0) → (zf0 (zf1 x0) x0 ≡ zf2 → R) → R)
         (f1 : (x0 : zs0) → (zf0 zf2 x0 ≡ x0 → R) → R)
         (f6 : zk0 ≡ zf2 → R) →
-    let
-      f10 : (x0 : zs0) → (x1 : zs0) → (x2 : zs0) → (zf0 x0 (zf0 x1 x2) ≡ zf0 (zf0 x0 x1) x2 → R) → R
-      f10 = λ x0 x1 x2 h0 → f3 x0 x1 x2 (λ h1 → h0 (sym h1))
-      f9 : (x0 : zs0) → (zf2 ≡ zf0 (zf1 x0) x0 → R) → R
-      f9 = λ x0 h0 → f2 x0 (λ h1 → h0 (sym h1))
-      f17 : (x0 : zs0) → (x1 : zs0) → (zf0 (zf1 x0) (zf0 x0 x1) ≡ x1 → R) → R
-      f17 = λ x0 x1 h0 → f10 (zf1 x0) x0 x1 (λ h1 → f9 x0 (λ h2 → f1 x1 (λ h3 → h0 (trans h1 (trans (cong (λ x3 → zf0 x3 x1) (sym h2)) h3)))))
-      f22 : (x0 : zs0) → (x1 : zs0) → (zf0 x1 x0 ≡ zf0 (zf1 (zf1 x1)) x0 → R) → R
-      f22 = λ x0 x1 h0 → f17 (zf1 x1) (zf0 x1 x0) (λ h1 → f17 x1 x0 (λ h2 → h0 (trans (sym h1) (cong (λ x2 → zf0 (zf1 (zf1 x1)) x2) h2))))
-      f93 : R
-      f93 = f10 zk0 zk1 (zf1 zk1) (λ h0 → f4 (λ h1 → f9 (zf1 zk1) (λ h2 → f22 (zf1 zk1) zk1 (λ h3 → f17 (zf1 zk0) zk0 (λ h4 → f9 zk0 (λ h5 → f22 zf2 zk0 (λ h6 → f6 (trans (sym h4) (trans (cong (λ x2 → zf0 (zf1 (zf1 zk0)) x2) (sym h5)) (trans (sym h6) (trans (cong (λ x3 → zf0 zk0 x3) (trans h2 (sym h3))) (trans h0 (trans (cong (λ x5 → zf0 x5 (zf1 zk1)) h1) (trans h3 (sym h2)))))))))))))))
-    in f93)
+    letp {(x0 : zs0) → (x1 : zs0) → (x2 : zs0) → (zf0 x0 (zf0 x1 x2) ≡ zf0 (zf0 x0 x1) x2 → R) → R} (λ x0 x1 x2 x3 → f3 x0 x1 x2 (λ x4 → x3 (sym x4))) λ f10 →
+    letp {(x0 : zs0) → (zf2 ≡ zf0 (zf1 x0) x0 → R) → R} (λ x0 x1 → f2 x0 (λ x2 → x1 (sym x2))) λ f9 →
+    letp {(x0 : zs0) → (x1 : zs0) → (zf0 (zf1 x0) (zf0 x0 x1) ≡ x1 → R) → R} (λ x0 x1 x3 → f10 (zf1 x0) x0 x1 (λ x4 → f9 x0 (λ x5 → f1 x1 (λ x6 → x3 (trans {A = zs0} x4 (trans {A = zs0} (cong {A = zs0} {B = zs0} (λ x8 → zf0 x8 x1) (sym {A = zs0} x5)) x6)))))) λ f17 →
+    letp {(x0 : zs0) → (x1 : zs0) → (zf0 x1 x0 ≡ zf0 (zf1 (zf1 x1)) x0 → R) → R} (λ x0 x1 x3 → f17 (zf1 x1) (zf0 x1 x0) (λ x4 → f17 x1 x0 (λ x5 → x3 (trans {A = zs0} (sym {A = zs0} x4) (cong {A = zs0} {B = zs0} (λ x6 → zf0 (zf1 (zf1 x1)) x6) x5))))) λ f22 →
+    letp {R} (f10 zk0 zk1 (zf1 zk1) (λ x0 → f4 (λ x1 → f9 (zf1 zk1) (λ x2 → f22 (zf1 zk1) zk1 (λ x3 → f17 (zf1 zk0) zk0 (λ x4 → f9 zk0 (λ x5 → f22 zf2 zk0 (λ x6 → f6 (trans {A = zs0} (sym {A = zs0} x4) (trans {A = zs0} (cong {A = zs0} {B = zs0} (λ x9 → zf0 (zf1 (zf1 zk0)) x9) (sym {A = zs0} x5)) (trans {A = zs0} (sym {A = zs0} x6) (trans {A = zs0} (cong {A = zs0} {B = zs0} (λ x10 → zf0 zk0 x10) (trans {A = zs0} x2 (sym {A = zs0} x3))) (trans {A = zs0} x0 (trans {A = zs0} (cong {A = zs0} {B = zs0} (λ x12 → zf0 x12 (zf1 zk1)) x1) (trans {A = zs0} x3 (sym {A = zs0} x2)))))))))))))))) λ f93 →
+    f93)
       (λ x0 x1 x2 h0 → h0 (za2 x0 x1 x2))  -- f3
       (λ h0 → h0 (zh0))  -- f4
       (λ x0 h0 → h0 (za1 x0))  -- f2

@@ -24,3 +24,9 @@ neg-neg = by-vampire-with cfg (neutl ∷ negl ∷ assoc ∷ [])
 -- isinglass's proof as it is, without its optimisations
 neutr : ∀ x → x + ze ≡ x
 neutr = by-vampire-with (record default-config { optimise = false }) (neutl ∷ negl ∷ assoc ∷ [])
+
+-- every type argument isinglass can give, not only the sorts of trans,
+-- sym and cong
+neg-ze : - ze ≡ ze
+neg-ze = by-vampire-with (record default-config { implicits = eq-sort ∷ letp-result ∷ [] })
+                         (neutl ∷ negl ∷ assoc ∷ [])

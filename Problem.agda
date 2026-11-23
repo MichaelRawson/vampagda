@@ -53,6 +53,12 @@ foldrM : (A → B → TC B) → B → List A → TC B
 foldrM f b [] = return b
 foldrM f b (x ∷ xs) = foldrM f b xs >>= f x
 
+-- isinglass binds the steps of a proof by letp, not let: Agda does not
+-- unfold a definition, so each step is checked once and stays shared,
+-- where a let is substituted into every use.  Proofs need it in scope.
+letp : A → (A → B) → B
+letp a k = k a
+
 
 ------------------------------------------------------------------------
 -- Hints: a list of terms of arbitrary types (a tuple would need its
@@ -294,9 +300,9 @@ tr-formula tb vname pname ty = go [] [] [] [] ty
 imply : List Exp → Exp → Exp
 imply ps e = L.foldr (λ p e → call "or" (call "not" (p ∷ []) ∷ e ∷ [])) e ps
 
-dec-symbol : Table → Term × String → TC Smt
-dec-symbol tb (k , s) = do
-  as , r ← signature k
+-- a symbol of signature (as , r)
+dec-symbol : Table → (Term × String) × (List Term × Term) → TC Smt
+dec-symbol tb ((k , s) , as , r) = do
   as ← mapM (λ a → const <$> sym-of tb a) as
   r ← sym-of tb r
   return (case as of λ where
@@ -322,23 +328,48 @@ record Problem : Set where
     keys : Table
     goal : List (String × Kind)
 
-problem : Type → List Term → TC Problem
-problem goal hs = do
+-- The symbols of a goal and hints: the types of the hints, and the
+-- sorts and the functions named, with the signatures of the functions
+record Symbols : Set where
+  field
+    hint-types : List Type
+    sorts functions : Table
+    signatures : List (List Term × Term)
+
+symbols : Type → List Term → TC Symbols
+symbols goal hs = do
   htys ← mapM (λ h → inferType h >>= normalise) hs
   ss₀ , fs ← foldrM (collect-formula 0) ([] , []) (goal ∷ htys)
   -- the sorts of the functions too
   sigs ← mapM signature fs
   let ss = L.foldl (λ ss (as , r) → L.foldl (λ ss a → add a ss) (add r ss) as) ss₀ sigs
-  let ts = name-all "zs" 0 ss
-  let tf = name-all "zf" 0 fs
-  let tb = ts L.++ tf
-  decs ← mapM (dec-symbol tb) tf
-  let ta = name-all "za" 0 hs
-  axs ← mapM (dec-hint tb) (L.zip (L.map proj₂ ta) htys)
+  return (record { hint-types = htys ; sorts = name-all "zs" 0 ss
+                 ; functions = name-all "zf" 0 fs ; signatures = sigs })
+
+-- the keys of a problem: the sorts, the functions and the hints
+keys-of : Symbols → List Term → Table
+keys-of sy hs = Symbols.sorts sy L.++ Symbols.functions sy L.++ name-all "za" 0 hs
+
+problem : Type → List Term → TC Problem
+problem goal hs = do
+  sy ← symbols goal hs
+  let open Symbols sy
+  let tb = sorts L.++ functions
+  decs ← mapM (dec-symbol tb) (L.zip functions signatures)
+  axs ← mapM (dec-hint tb) (L.zip (L.map proj₂ (name-all "za" 0 hs)) hint-types)
   g ← tr-formula tb (λ i → "zk" S.++ show i) (λ i → "zh" S.++ show i) goal
-  let smt = L.map (λ (_ , s) → dec-sort s 0) ts L.++ decs L.++ axs
+  let smt = L.map (λ (_ , s) → dec-sort s 0) sorts L.++ decs L.++ axs
             L.++ [ assert-not "zg0" (Formula.vars g) (Formula.premises g) (Formula.conclusion g) ]
-  return (record { smt = smt ; keys = tb L.++ ta ; goal = Formula.binders g })
+  return (record { smt = smt ; keys = keys-of sy hs ; goal = Formula.binders g })
+
+-- the binders of a goal  ∀ xs → premises → x ≡ y,  named as by tr-formula
+goal-binders : Type → List (String × Kind)
+goal-binders = go 0 0
+  where
+    go : ℕ → ℕ → Type → List (String × Kind)
+    go v p (pi (arg _ (≡-type _ _ _)) (abs _ b)) = ("zh" S.++ show p , premise) ∷ go v (suc p) b
+    go v p (pi _ (abs _ b)) = ("zk" S.++ show v , sorted) ∷ go (suc v) p b
+    go _ _ _ = []
 
 -- The type of the proofs of a problem, over its opaque names:
 --
@@ -407,13 +438,15 @@ apply-to t _ = typeError (strErr "expected a name or a variable, found " ∷ ter
 
 -- Fill a hole with a proof pf of the problem, applied to the terms of
 -- the symbols and hints, and to the goal's binders
-fill : Problem → Term → Term → TC ⊤
-fill p pf hole = do
-  let bs = Problem.goal p
+fill-with : Table → List (String × Kind) → Term → Term → TC ⊤
+fill-with keys bs pf hole = do
   let n = L.length bs
-  t ← apply-to (weaken n pf) (L.map (weaken n ∘ proj₁) (Problem.keys p)
+  t ← apply-to (weaken n pf) (L.map (weaken n ∘ proj₁) keys
                               L.++ locals sorted bs L.++ locals premise bs)
   unify hole (L.foldr (λ (x , _) t → lam visible (abs x t)) t bs)
+
+fill : Problem → Term → Term → TC ⊤
+fill p = fill-with (Problem.keys p) (Problem.goal p)
 
 macro
   -- The problem as text:  smt-problem (∀ x → x + ze ≡ x) (neutl ∷ [])
@@ -450,7 +483,7 @@ macro
                  ∷ ("\n;      proof : " S.++ proof-type p)
                  ∷ ("\n;      proof " S.++ S.unwords (L.map proj₁ bs) S.++ " =")
                  ∷ "\n;        <the output of 2>"
-                 ∷ "\n;    _≡_, sym, trans and cong must be in scope there."
+                 ∷ "\n;    _≡_, sym, trans, cong and letp (from Problem) must be in scope there."
                  ∷ "\n; 4. Replace vampire-problem by apply-proof, with the same hints:"
                  ∷ "\n;      apply-proof proof hints" ∷ []))
 
@@ -458,9 +491,12 @@ macro
   -- symbols, the hints and the goal's binders.  p is usually pasted by
   -- hand, or imported.
   apply-proof : Term → Hints → Term → TC ⊤
+  -- Only the keys and the goal's binders are needed, not the SMT text.
   apply-proof pf hints hole = do
-    p ← hole-problem hints hole
-    fill p pf hole
+    goal ← inferType hole >>= normalise
+    hs ← split-hints <$> quoteTC hints
+    sy ← symbols goal hs
+    fill-with (keys-of sy hs) (goal-binders goal) pf hole
 
 module Test where
 

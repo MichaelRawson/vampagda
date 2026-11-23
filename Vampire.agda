@@ -13,7 +13,7 @@
 -- Setup: the programs of the Config listed in the executables file of
 -- Agda (see tools/executables), and {-# OPTIONS --allow-exec #-} where
 -- the macro is used.  isinglass's proofs use _≡_, sym, trans and cong,
--- so they must be in scope there.
+-- so they must be in scope there, and letp, which Vampire exports.
 module Vampire where
 
 open import Reflection hiding (_>>=_; pure; _>>_)
@@ -36,10 +36,21 @@ open RawMonad {{...}}
 open import Smt using (print-prog)
 import Problem as P
 open P using (Hints; hole-problem; proof-type; fill)
-open P public using (Hints; []; _∷_; vampire-problem; apply-proof)
+open P public using (Hints; []; _∷_; vampire-problem; apply-proof; letp)
 -- the constructors of List too, for the fields of Config; Agda tells
 -- them from those of Hints by the expected type
 open import Data.List public using ([]; _∷_)
+
+-- Further type arguments that isinglass can give, which Agda would
+-- otherwise solve by metas (isinglass --implicits).  isinglass always
+-- gives the sorts of trans, sym and cong; these made no difference.
+data Implicit : Set where
+  eq-sort : Implicit                -- the sort of _≡_ in types (eq)
+  letp-result : Implicit            -- the result of letp (letp)
+
+implicit-kind : Implicit → String
+implicit-kind eq-sort = "eq"
+implicit-kind letp-result = "letp"
 
 -- The programs are given by their names in the executables file; where
 -- they are is up to that file.
@@ -49,6 +60,7 @@ record Config : Set where
     vampire-args : List String      -- besides the input and proof format
     isinglass : String
     optimise : Bool                 -- let isinglass simplify its proofs
+    implicits : List Implicit       -- further type arguments isinglass gives
 
 default-config : Config
 default-config = record
@@ -56,6 +68,7 @@ default-config = record
   ; vampire-args = "-t" ∷ "5" ∷ []
   ; isinglass = "ising"
   ; optimise = true
+  ; implicits = []
   }
 
 -- run a program, fail if its exit code is not 0
@@ -91,7 +104,9 @@ prove cfg problem = do
   (_ , out , err) ← execTC vampire ("--input_syntax" ∷ "smtlib2" ∷ "-p" ∷ "tptp" ∷ vampire-args) problem
   if unsatisfiable out then return tt
     else typeError (strErr "Vampire found no proof:\n" ∷ strErr err ∷ strErr out ∷ [])
-  let flags = if optimise then [ "--optimise" ] else []
+  let flags = (if optimise then [ "--optimise" ] else [])
+              L.++ (if L.null implicits then []
+                    else [ "--implicits=" S.++ S.intersperse "," (L.map implicit-kind implicits) ])
   run isinglass (flags L.++ "vampire" ∷ "agda_term" ∷ []) (proof-lines out)
   where open Config cfg
 

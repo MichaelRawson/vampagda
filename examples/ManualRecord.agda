@@ -31,14 +31,10 @@ module Record (G : Grp) where
           (f2 : (x0 : zs0) → (zf0 zf2 x0 ≡ x0 → R) → R)
           (f1 : (zf0 zf3 zf4 ≡ zf2 → R) → R)
           (f6 : zf0 zf4 zf3 ≡ zf2 → R) →
-      let
-        f10 : (x0 : zs0) → (zf2 ≡ zf0 (zf1 x0) x0 → R) → R
-        f10 = λ x0 h0 → f3 x0 (λ h1 → h0 (sym h1))
-        f11 : (x0 : zs0) → (x1 : zs0) → (x2 : zs0) → (zf0 x0 (zf0 x1 x2) ≡ zf0 (zf0 x0 x1) x2 → R) → R
-        f11 = λ x0 x1 x2 h0 → f4 x0 x1 x2 (λ h1 → h0 (sym h1))
-        f65 : R
-        f65 = f10 zf3 (λ h0 → f11 (zf1 zf3) zf3 (zf0 zf4 zf3) (λ h1 → f10 zf3 (λ h2 → f2 (zf0 zf4 zf3) (λ h3 → f11 zf3 zf4 zf3 (λ h4 → f1 (λ h5 → f2 zf3 (λ h6 → f6 (trans (sym h3) (trans (cong (λ x5 → zf0 x5 (zf0 zf4 zf3)) h2) (trans (sym h1) (trans (cong (λ x1 → zf0 (zf1 zf3) x1) (trans h4 (trans (cong (λ x3 → zf0 x3 zf3) h5) h6))) (sym h0))))))))))))
-      in f65)
+      letp {(x0 : zs0) → (zf2 ≡ zf0 (zf1 x0) x0 → R) → R} (λ x0 x1 → f3 x0 (λ x2 → x1 (sym x2))) λ f10 →
+      letp {(x0 : zs0) → (x1 : zs0) → (x2 : zs0) → (zf0 x0 (zf0 x1 x2) ≡ zf0 (zf0 x0 x1) x2 → R) → R} (λ x0 x1 x2 x3 → f4 x0 x1 x2 (λ x4 → x3 (sym x4))) λ f11 →
+      letp {R} (f10 zf3 (λ x0 → f11 (zf1 zf3) zf3 (zf0 zf4 zf3) (λ x1 → f10 zf3 (λ x2 → f2 (zf0 zf4 zf3) (λ x3 → f11 zf3 zf4 zf3 (λ x4 → f1 (λ x5 → f2 zf3 (λ x6 → f6 (trans {A = zs0} (sym {A = zs0} x3) (trans {A = zs0} (cong {A = zs0} {B = zs0} (λ x12 → zf0 x12 (zf0 zf4 zf3)) x2) (trans {A = zs0} (sym {A = zs0} x1) (trans {A = zs0} (cong {A = zs0} {B = zs0} (λ x8 → zf0 (zf1 zf3) x8) (trans {A = zs0} x4 (trans {A = zs0} (cong {A = zs0} {B = zs0} (λ x10 → zf0 x10 zf3) x5) x6))) (sym {A = zs0} x0))))))))))))) λ f65 →
+      f65)
         (λ x0 h0 → h0 (za2 x0))  -- f3
         (λ x0 x1 x2 h0 → h0 (za3 x0 x1 x2))  -- f4
         (λ x0 h0 → h0 (za1 x0))  -- f2
