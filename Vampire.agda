@@ -91,44 +91,36 @@ default-config = record
   ; proofs-module = "VampireProofs"
   }
 
--- run a program, fail with the heading and its output if its exit code is
--- not 0
-run-or : String → String → List String → String → TC String
-run-or heading exe args input = do
+-- run a program, fail if its exit code is not 0
+run : String → List String → String → TC String
+run exe args input = do
   (code , out , err) ← execTC exe args input
   if code ≡ᵇ 0 then return out
-    else typeError (strErr heading ∷ strErr err ∷ strErr out ∷ [])
-
-run : String → List String → String → TC String
-run exe = run-or (exe S.++ " failed:\n") exe
+    else typeError (strErr (exe S.++ " failed:\n") ∷ strErr err ∷ strErr out ∷ [])
 
 -- whether Vampire found a proof, by its SZS status
 unsatisfiable : String → Bool
 unsatisfiable out = any (λ l → S.unwords (L.take 4 (S.words l)) == "% SZS status Unsatisfiable")
                         (S.lines out)
 
--- the proof without the comments around it
-proof-lines : String → String
-proof-lines out = S.unlines (L.filterᵇ (λ l → not (comment (S.toList l))) (S.lines out))
-  where
-    comment : List _ → Bool
-    comment ('%' ∷ _) = true
-    comment _ = false
-
 -- the body of a proof of the problem, by an isinglass back end; complete:
 -- isinglass fails rather than leave holes for steps it cannot translate
 prove : Config → Bool → String → String → TC String
 prove cfg complete backend problem = do
   -- the exit code is not 0 on a time limit, 0 on other failures
-  (_ , out , err) ← execTC vampire ("--input_syntax" ∷ "smtlib2" ∷ "-p" ∷ "tptp" ∷ vampire-args) problem
-  if unsatisfiable out then return tt
-    else typeError (strErr "Vampire found no proof:\n" ∷ strErr err ∷ strErr out ∷ [])
+  (_ , out , verr) ← execTC vampire ("--input_syntax" ∷ "smtlib2" ∷ "-p" ∷ "tptp" ∷ vampire-args) problem
   let flags = (if optimise then [ "--optimise" ] else [])
               L.++ (if L.null implicits then []
                     else [ "--implicits=" S.++ S.intersperse "," (L.map implicit-kind implicits) ])
-  run-or (if complete then holes else isinglass S.++ " failed:\n") isinglass
-         (flags L.++ (if complete then [ "--complete" ] else []) L.++ "vampire" ∷ backend ∷ [])
-         (proof-lines out)
+  -- Vampire's output goes to isinglass as it is (its comments are
+  -- Prolog's), and is read here only if isinglass fails, to tell why:
+  -- splitting it into lines took Agda longer than the provers
+  (code , pf , err) ← execTC isinglass (flags L.++ (if complete then [ "--complete" ] else [])
+                                        L.++ "vampire" ∷ backend ∷ []) out
+  if code ≡ᵇ 0 then return pf
+    else if unsatisfiable out
+      then typeError (strErr (if complete then holes else isinglass S.++ " failed:\n") ∷ strErr err ∷ strErr pf ∷ [])
+      else typeError (strErr "Vampire found no proof:\n" ∷ strErr verr ∷ strErr out ∷ [])
   where
     open Config cfg
     holes = S.concat
