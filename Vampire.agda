@@ -115,12 +115,6 @@ proof-lines out = S.unlines (L.filterᵇ (λ l → not (comment (S.toList l))) (
     comment ('%' ∷ _) = true
     comment _ = false
 
--- check with k in the context of the binders of a Π type, then close
--- the result with λs
-under : Type → (Type → TC Term) → TC Term
-under (pi a (abs x b)) k = (λ t → lam visible (abs x t)) <$> extendContext x a (under b k)
-under t k = k t
-
 -- the body of a proof of the problem, by an isinglass back end; complete:
 -- isinglass fails rather than leave holes for steps it cannot translate
 prove : Config → Bool → String → String → TC String
@@ -155,15 +149,20 @@ rejected body = typeError (L.map strErr
 
 -- prove the goal of a hole, declare the proof and fill the hole with it;
 -- isinglass fails rather than leave holes for steps it cannot translate
--- (complete), which a declared proof could not have
+-- (complete), which a declared proof could not have.  The proof is checked
+-- as one closed λ: checking its body in a context extended by its binders
+-- (extendContext) took far more memory and time (for a proof of 36 KB,
+-- 3.4 GB more and 10 s rather than 0.1 GB and 1 s)
 run-vampire : Config → Hints → Term → TC ⊤
 run-vampire cfg hints hole = do
   p ← hole-problem hints hole
   body ← prove cfg true "agda_term" (print-prog (P.Problem.smt p))
   f ← freshName "vampire-proof"
+  let bs = L.map proj₁ (proof-binders p)
+  let closed = if L.null bs then body else "λ " S.++ S.unwords bs S.++ " →\n" S.++ body
   inContext [] (do
     ty ← checkFromStringTC (proof-type p) (agda-sort (Sort.lit 1))
-    pf ← catchTC (under ty (checkFromStringTC body)) (rejected body)
+    pf ← catchTC (checkFromStringTC closed ty) (rejected closed)
     declareDef (vArg f) ty
     defineFun f [ Clause.clause [] [] pf ])
   fill p (def f []) hole
