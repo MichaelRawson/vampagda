@@ -55,6 +55,17 @@ check() {
 check Problem.agda
 for f in examples/*.agda; do check "$f"; done
 
+# examples/All.agda imports every example that is expected to check
+for f in examples/*.agda; do
+  name=$(basename "$f" .agda)
+  [ "$name" = All ] && continue
+  grep -q '^-- expect-error: ' "$f" && continue
+  if ! grep -q "^import $name\$" examples/All.agda; then
+    echo "examples/All.agda does not import $name"
+    failed=$((failed + 1))
+  fi
+done
+
 if [ $failed -ne 0 ]; then
   echo "$failed failed"
   exit 1

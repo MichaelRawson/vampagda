@@ -22,6 +22,7 @@ open import Reflection.AST.Term as T using ()
 open import Reflection.AST.DeBruijn using (strengthenBy; weaken; _∈FV_)
 open import Reflection.AST.Show using (showTerm)
 open import Reflection.TCM.Instances
+open import Agda.Builtin.Reflection using (Visibility)
 
 open import Relation.Nullary
 open import Relation.Binary.PropositionalEquality hiding ([_])
@@ -30,11 +31,12 @@ open import Data.List as L using (List; []; _∷_; [_])
 open import Data.String as S using (String)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Maybe using (Maybe; just; nothing)
+import Data.Maybe
 open import Data.Nat using (ℕ; zero; suc; _<ᵇ_; _∸_)
 open import Data.Nat.Show using (show)
 open import Data.Unit
 open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_)
-open import Data.Bool.ListAction using (any)
+open import Data.Bool.ListAction using (any; all)
 open import Function using (case_of_; _∘_)
 
 open import Effect.Monad
@@ -71,9 +73,27 @@ data Hints : Set₁ where
   [] : Hints
   _∷_ : A → Hints → Hints
 
-split-hints : Term → List Term
-split-hints (con (quote Hints._∷_) (_ ∷ arg _ h ∷ arg _ hs ∷ [])) = h ∷ split-hints hs
-split-hints _ = []
+-- The terms of the hints.  The spine of the list is reduced one cons at a
+-- time, so that a list defined elsewhere is seen through, but the hints
+-- themselves are not (a lemma stays its name).  The recursion goes through
+-- reduce, so it is not structural; the length of the list, normalised
+-- first, bounds it, and tells a list from something else.
+
+length : Hints → ℕ
+length [] = 0
+length (_ ∷ hs) = suc (length hs)
+
+hint-terms : Hints → TC (List Term)
+hint-terms hints = quoteTC (length hints) >>= normalise >>= λ where
+    (lit (nat n)) → quoteTC hints >>= go n
+    _ → quoteTC hints >>= λ t →
+      typeError (strErr "expected the hints as a list, h₁ ∷ h₂ ∷ [] or a name defined as one, but got " ∷ termErr t ∷ [])
+  where
+    go : ℕ → Term → TC (List Term)
+    go zero _ = return []
+    go (suc n) t = reduce t >>= λ where
+      (con (quote Hints._∷_) (_ ∷ arg _ h ∷ arg _ hs ∷ [])) → (h ∷_) <$> go n hs
+      _ → return []
 
 
 ------------------------------------------------------------------------
@@ -81,24 +101,28 @@ split-hints _ = []
 
 Table = List (Term × String)
 
-lookup-sym : Table → Term → Maybe String
-lookup-sym [] t = nothing
-lookup-sym ((k , s) ∷ tb) t = if does (k T.≟ t) then just s else lookup-sym tb t
-
 name-all : String → ℕ → List Term → Table
 name-all p n [] = []
 name-all p n (k ∷ ks) = (k , p S.++ show n) ∷ name-all p (suc n) ks
 
+infix 4 _∈_
+_∈_ : Term → List Term → Bool
+k ∈ ks = any (λ k′ → does (k′ T.≟ k)) ks
+
 -- add a key unless it is already there, keeping the order of occurrence
 add : Term → List Term → List Term
-add k ks = if any (λ k′ → does (k′ T.≟ k)) ks then ks else ks L.++ [ k ]
+add k ks = if k ∈ ks then ks else ks L.++ [ k ]
 
 sym-of : Table → Term → TC String
-sym-of tb k with lookup-sym tb k
-... | just s = return s
-... | nothing = typeError (strErr "unknown symbol " ∷ termErr k ∷ [])
+sym-of [] k = typeError (strErr "unknown symbol " ∷ termErr k ∷ [])
+sym-of ((k′ , s) ∷ tb) k = if does (k′ T.≟ k) then return s else sym-of tb k
 
 pattern ≡-type A x y = def (quote _≡_) (_ ∷ arg _ A ∷ arg _ x ∷ arg _ y ∷ [])
+
+-- a literal n of ℕ is suc (… zero), so these are its symbols
+zero-key suc-key : Term
+zero-key = con (quote ℕ.zero) []
+suc-key = con (quote ℕ.suc) []
 
 -- types and functions cannot be arguments of an SMT function
 higher : Type → Bool
@@ -209,6 +233,8 @@ collect-term d t@(var i as) ks = if (i <ᵇ d) 𝔹.∧ L.null as then return ks
                                  else collect-app d t as ks
 collect-term d t@(def f as) ks = collect-app d t as ks
 collect-term d t@(con c as) ks = collect-app d t as ks
+collect-term d (lit (nat zero)) ks = return (add zero-key ks)
+collect-term d (lit (nat (suc _))) ks = return (add suc-key (add zero-key ks))
 collect-term d t ks = typeError (strErr "cannot translate the term " ∷ strErr (showTerm t) ∷ [])
 
 collect-args d (true ∷ fl) (arg _ t ∷ as) ks = collect-term d t ks >>= collect-args d fl as
@@ -253,6 +279,14 @@ tr-term tb bs t@(var i as) = if (i <ᵇ L.length bs) 𝔹.∧ L.null as
   else tr-app tb bs t as
 tr-term tb bs t@(def f as) = tr-app tb bs t as
 tr-term tb bs t@(con c as) = tr-app tb bs t as
+tr-term tb bs (lit (nat n)) = tr-nat n
+  where
+    tr-nat : ℕ → TC Exp
+    tr-nat zero = (λ z → call z []) <$> sym-of tb zero-key
+    tr-nat (suc n) = do
+      s ← sym-of tb suc-key
+      e ← tr-nat n
+      return (call s [ e ])
 tr-term _ _ t = typeError (strErr "cannot translate the term " ∷ strErr (showTerm t) ∷ [])
 
 tr-args tb bs (true ∷ fl) (arg _ t ∷ as) = _∷_ <$> tr-term tb bs t <*> tr-args tb bs fl as
@@ -269,109 +303,67 @@ tr-eq tb bs x y = do
 data Kind : Set where
   sorted premise : Kind
 
+same-kind : Kind → Kind → Bool
+same-kind sorted sorted = true
+same-kind premise premise = true
+same-kind _ _ = false
+
+-- ∀ xs → premises → x ≡ y: its binders in order, with their kinds and
+-- their sorts or equations, and its conclusion
 record Formula : Set where
   field
-    binders : List (String × Kind)   -- in order
-    vars : List Binder
-    premises : List Binder
+    binders : List (String × Kind × Exp)
     conclusion : Exp
 
--- Walk ∀ xs → premises → x ≡ y.  Variables get names from `vname`,
--- premises from `pname`.
-tr-formula : Table → (vname pname : ℕ → String) → Type → TC Formula
-tr-formula tb vname pname ty = go [] [] [] [] ty
+-- the binders of a kind
+of-kind : {A : Set} → Kind → List (String × Kind × A) → List (String × A)
+of-kind k = L.map (λ (x , _ , a) → x , a) ∘ L.filterᵇ (λ (_ , k′ , _) → same-kind k k′)
+
+vars premises : Formula → List Binder
+vars = of-kind sorted ∘ Formula.binders
+premises = of-kind premise ∘ Formula.binders
+
+-- The binders of ∀ xs → premises → x ≡ y, in order: variables get names
+-- from `vname`, premises from `pname`
+formula-binders : (vname pname : ℕ → String) → Type → List (String × Kind)
+formula-binders vname pname = go 0 0
   where
-    go : List String → List (String × Kind) → List Binder → List Binder → Type → TC Formula
-    go bs ks vs ps (≡-type _ x y) = do
+    go : ℕ → ℕ → Type → List (String × Kind)
+    go v p (pi (arg _ (≡-type _ _ _)) (abs _ b)) = (pname p , premise) ∷ go v (suc p) b
+    go v p (pi _ (abs _ b)) = (vname v , sorted) ∷ go (suc v) p b
+    go _ _ _ = []
+
+tr-formula : Table → (vname pname : ℕ → String) → Type → TC Formula
+tr-formula tb vname pname ty = go [] (L.map proj₁ (formula-binders vname pname ty)) ty
+  where
+    -- under the binders bs, with the names ns of the ones to come
+    go : List String → List String → Type → TC Formula
+    go bs _ (≡-type _ x y) = (λ e → record { binders = [] ; conclusion = e }) <$> tr-eq tb bs x y
+    go bs (n ∷ ns) (pi (arg _ (≡-type _ x y)) (abs _ b)) = do
       e ← tr-eq tb bs x y
-      return (record { binders = L.reverse ks ; vars = L.reverse vs
-                     ; premises = L.reverse ps ; conclusion = e })
-    go bs ks vs ps (pi (arg _ (≡-type _ x y)) (abs _ b)) = do
-      e ← tr-eq tb bs x y
-      let n = pname (L.length ps)
-      go (n ∷ bs) ((n , premise) ∷ ks) vs ((n , e) ∷ ps) b
-    go bs ks vs ps (pi (arg _ a) (abs _ b)) = do
+      f ← go (n ∷ bs) ns b
+      return (record f { binders = (n , premise , e) ∷ Formula.binders f })
+    go bs (n ∷ ns) (pi (arg _ a) (abs _ b)) = do
       s ← closed (L.length bs) a >>= sym-of tb
-      let n = vname (L.length vs)
-      go (n ∷ bs) ((n , sorted) ∷ ks) ((n , const s) ∷ vs) ps b
-    go _ _ _ _ t = typeError (strErr "expected ∀ xs → premises → x ≡ y, found " ∷ termErr t ∷ [])
+      f ← go (n ∷ bs) ns b
+      return (record f { binders = (n , sorted , const s) ∷ Formula.binders f })
+    go _ _ t = typeError (strErr "expected ∀ xs → premises → x ≡ y, found " ∷ termErr t ∷ [])
+
+-- the names of the binders of hints and of the goal
+hint-var hint-premise goal-var goal-premise : ℕ → String
+hint-var i = "zb" S.++ show i
+hint-premise i = "zp" S.++ show i
+goal-var i = "zk" S.++ show i
+goal-premise i = "zh" S.++ show i
 
 -- Premises p₁ … pₙ and the conclusion e give (or (not p₁) … (or (not pₙ) e))
-imply : List Exp → Exp → Exp
-imply ps e = L.foldr (λ p e → call "or" (call "not" (p ∷ []) ∷ e ∷ [])) e ps
-
--- a symbol of signature (as , r)
-dec-symbol : Table → (Term × String) × (List Term × Term) → TC Smt
-dec-symbol tb ((k , s) , as , r) = do
-  as ← mapM (λ a → const <$> sym-of tb a) as
-  r ← sym-of tb r
-  return (case as of λ where
-    [] → dec-const s (const r)
-    as → dec-fun s as (const r))
-
-dec-hint : Table → String × Type → TC Smt
-dec-hint tb (n , ty) = do
-  f ← tr-formula tb (λ i → "zb" S.++ show i) (λ i → "zp" S.++ show i) ty
-  return (assert n (Formula.vars f) (imply (L.map proj₂ (Formula.premises f)) (Formula.conclusion f)))
+implication : Formula → Exp
+implication f = L.foldr (λ (_ , p) e → call "or" (call "not" (p ∷ []) ∷ e ∷ [])) (Formula.conclusion f) (premises f)
 
 
 ------------------------------------------------------------------------
--- The problem
-
--- A proof of the problem is a closed term over its binders: the
--- sorts, functions and hints, then the variables and premises of the
--- goal.  `keys` are the first three with their terms, `goal` are the
--- binders of the goal.
-record Problem : Set where
-  field
-    smt : List Smt
-    keys : Table
-    goal : List (String × Kind)
-
--- The symbols of a goal and hints: the types of the hints, and the
--- sorts and the functions named, with the signatures of the functions
-record Symbols : Set where
-  field
-    hint-types : List Type
-    sorts functions : Table
-    signatures : List (List Term × Term)
-
-symbols : Type → List Term → TC Symbols
-symbols goal hs = do
-  htys ← mapM (λ h → inferType h >>= normalise) hs
-  ss₀ , fs ← foldrM (collect-formula 0) ([] , []) (goal ∷ htys)
-  -- the sorts of the functions too
-  sigs ← mapM signature fs
-  let ss = L.foldl (λ ss (as , r) → L.foldl (λ ss a → add a ss) (add r ss) as) ss₀ sigs
-  return (record { hint-types = htys ; sorts = name-all "zs" 0 ss
-                 ; functions = name-all "zf" 0 fs ; signatures = sigs })
-
--- the keys of a problem: the sorts, the functions and the hints
-keys-of : Symbols → List Term → Table
-keys-of sy hs = Symbols.sorts sy L.++ Symbols.functions sy L.++ name-all "za" 0 hs
-
-problem : Type → List Term → TC Problem
-problem goal hs = do
-  sy ← symbols goal hs
-  let open Symbols sy
-  let tb = sorts L.++ functions
-  decs ← mapM (dec-symbol tb) (L.zip functions signatures)
-  axs ← mapM (dec-hint tb) (L.zip (L.map proj₂ (name-all "za" 0 hs)) hint-types)
-  g ← tr-formula tb (λ i → "zk" S.++ show i) (λ i → "zh" S.++ show i) goal
-  let smt = L.map (λ (_ , s) → dec-sort s 0) sorts L.++ decs L.++ axs
-            L.++ [ assert-not "zg0" (Formula.vars g) (Formula.premises g) (Formula.conclusion g) ]
-  return (record { smt = smt ; keys = keys-of sy hs ; goal = Formula.binders g })
-
--- the binders of a goal  ∀ xs → premises → x ≡ y,  named as by tr-formula
-goal-binders : Type → List (String × Kind)
-goal-binders = go 0 0
-  where
-    go : ℕ → ℕ → Type → List (String × Kind)
-    go v p (pi (arg _ (≡-type _ _ _)) (abs _ b)) = ("zh" S.++ show p , premise) ∷ go v (suc p) b
-    go v p (pi _ (abs _ b)) = ("zk" S.++ show v , sorted) ∷ go (suc v) p b
-    go _ _ _ = []
-
--- The type of the proofs of a problem, over its opaque names:
+-- Formulas and types as Agda text: the type of the proofs of a problem,
+-- over its opaque names, is
 --
 --   (zs0 : Set) → (zf0 : zs0 → zs0 → zs0) → … → (za0 : ∀ (zb0 : zs0) → …) → …
 --     → (zk0 : zs0) → … → (zh0 : …) → … → conclusion
@@ -396,38 +388,307 @@ agda-forall [] e = agda-exp e
 agda-forall vs e = "∀ " S.++ S.unwords (L.map (λ (x , t) → "(" S.++ x S.++ " : " S.++ agda-exp t S.++ ")") vs)
                    S.++ " → " S.++ agda-exp e
 
--- the binders of the proofs and their types, and the conclusion
-proof-binders : List Smt → List (String × String) × String
-proof-binders [] = [] , "⊥"    -- no goal; `problem` always has one
-proof-binders (s ∷ ss) with proof-binders ss
-... | bs , c = case s of λ where
-  (dec-sort x _) → (x , "Set") ∷ bs , c
-  (dec-const x t) → (x , agda-exp t) ∷ bs , c
-  (dec-fun x as r) → (x , S.intersperse " → " (agda-exps (as L.++ [ r ]))) ∷ bs , c
-  (assert x vs e) → (x , agda-forall vs e) ∷ bs , c
-  (assert-not _ vs ps e) → L.map (λ (x , t) → x , agda-exp t) (vs L.++ ps) L.++ bs , agda-exp e
-  (dec-type x _) → bs , c
+arrows : List String → String
+arrows = S.intersperse " → "
+
+-- the type of a hint
+hint-type : Formula → String
+hint-type f = agda-forall (vars f) (implication f)
+
+
+------------------------------------------------------------------------
+-- The problem
+
+-- A proof of the problem is a closed term over its binders: the
+-- sorts, functions and hints, then the variables and premises of the
+-- goal.  `keys` are the first three, with the terms they stand for, and
+-- `goal` the binders of the goal, in the order of the goal; each with its
+-- name and its type as Agda text.
+record Problem : Set where
+  field
+    smt : List Smt
+    keys : List (Term × String × String)
+    goal : List (String × Kind × String)
+    conclusion : String
+
+-- the binders of the proofs, with their types
+proof-binders : Problem → List (String × String)
+proof-binders p = L.map proj₂ keys L.++ of-kind sorted goal L.++ of-kind premise goal
+  where open Problem p
 
 proof-type : Problem → String
-proof-type p = let bs , c = proof-binders (Problem.smt p) in
-  S.concat (L.map (λ (x , t) → "(" S.++ x S.++ " : " S.++ t S.++ ") → ") bs) S.++ c
+proof-type p = S.concat (L.map (λ (x , t) → "(" S.++ x S.++ " : " S.++ t S.++ ") → ") (proof-binders p))
+               S.++ Problem.conclusion p
+
+------------------------------------------------------------------------
+-- Datatypes
+--
+-- A sort that is a datatype without parameters or indices, whose
+-- constructors take sorts, is declared to Vampire as one, with all its
+-- constructors, and all such datatypes together, so that they may refer
+-- to each other:  (declare-datatypes ((zs1 0)) (((zf0) (zf1 (zf1-sel0 zs1))))).
+-- Vampire then reasons about it by its rules for term algebras, and
+-- isinglass translates those by lemmas that the proof takes after each
+-- constructor with arguments, named after it:  zf1-injI  is its
+-- injectivity in its argument I, and  zf1-cong  its congruence,
+--
+--   zf1-inj0 : ∀ zb0 zc0 → zf1 zb0 ≡ zf1 zc0 → zb0 ≡ zc0
+--   zf1-cong : ∀ zb0 zc0 → zb0 ≡ zc0 → zf1 zb0 ≡ zf1 zc0
+--
+-- proved here by pattern lambdas on refl.  Agda infers the sorts of the
+-- variables from the constructor, bound before.
+
+-- a function symbol: its key, the sorts of its arguments, and its result sort
+Function = Term × List Term × Term
+
+-- a datatype: its sort and its constructors
+Datatype = Term × List Function
+
+-- the constructors of a sort, if it is such a datatype
+constructors-of : Term → TC (Maybe (List Function))
+constructors-of k@(def D []) = catchTC (do
+    data-type 0 cs ← getDefinition D
+      where _ → return nothing
+    just <$> mapM constructor-of cs)
+  (return nothing)
+  where
+    constructor-of : Name → TC Function
+    constructor-of c = do
+      as , r ← signature (con c [])
+      if does (r T.≟ k) then return (con c [] , as , r)
+        else typeError (strErr "an indexed constructor" ∷ [])
+constructors-of _ = return nothing
+
+-- The lemmas of a constructor n with k arguments, with their names and types,
+--   λ { x₀ … xₖ₋₁ y₀ … yₖ₋₁ refl → refl }   and   λ { x₀ … yₖ₋₁ refl … refl → refl }
+-- The pattern lambdas need no types: fill checks them against the binders.
+constructor-lemmas : String → ℕ → List (Term × String × String)
+constructor-lemmas n zero = []
+constructor-lemmas n k =
+  L.map (λ i → refls 1 , n S.++ "-inj" S.++ show i , foralls S.++ eq cx cy S.++ " → " S.++ eq (x i) (y i)) (L.upTo k)
+  L.++ [ refls k , n S.++ "-cong" , foralls S.++ S.concat (L.map (λ i → eq (x i) (y i) S.++ " → ") (L.upTo k)) S.++ eq cx cy ]
+  where
+    x y : ℕ → String
+    x i = "zb" S.++ show i
+    y i = "zc" S.++ show i
+    eq : String → String → String
+    eq a b = a S.++ " ≡ " S.++ b
+    foralls cx cy : String
+    foralls = "∀ " S.++ S.unwords (L.map x (L.upTo k) L.++ L.map y (L.upTo k)) S.++ " → "
+    cx = S.unwords (n ∷ L.map x (L.upTo k))
+    cy = S.unwords (n ∷ L.map y (L.upTo k))
+    -- λ { x₀ … xₖ₋₁ y₀ … yₖ₋₁ refl … refl → refl }, with r refls
+    refls : ℕ → Term
+    refls r = pat-lam [ Clause.clause (L.map (λ j → "x" S.++ show j , vArg unknown) (L.upTo (k Data.Nat.+ k)))
+                          (L.map (λ j → vArg (Pattern.var (k Data.Nat.+ k ∸ suc j))) (L.upTo (k Data.Nat.+ k))
+                           L.++ L.replicate r (vArg (Pattern.con (quote refl) [])))
+                          (con (quote refl) []) ] []
+
+------------------------------------------------------------------------
+-- The clauses of defined functions, as hints
+--
+-- A function defined by clauses, say  _+_  with  suc n + m = suc (n + m),
+-- is unfolded in the goal and the hints by normalisation, but Vampire can
+-- build new instances of its left-hand sides, so each clause is also a
+-- hint:  ∀ n m → suc n + m ≡ suc (n + m),  proved by refl.  The type is
+-- built from the clause, not normalised (which would make it trivial), but
+-- its right-hand side is.  A clause that does not hold by refl (a
+-- catch-all clause, which only holds where the ones before it do not
+-- match) is left out.
+
+-- a pattern as the term it matches
+pattern-term : Pattern → Maybe Term
+pattern-args : List (Arg Pattern) → Maybe (List (Arg Term))
+pattern-term (Pattern.con c ps) = Data.Maybe.map (con c) (pattern-args ps)
+pattern-term (Pattern.var x) = just (var x [])
+pattern-term (Pattern.dot t) = just t
+pattern-term (Pattern.lit l) = just (lit l)
+pattern-term _ = nothing
+pattern-args [] = just []
+pattern-args (arg i p ∷ ps) with pattern-term p | pattern-args ps
+... | just t | just ts = just (arg i t ∷ ts)
+... | _ | _ = nothing
+
+-- in the context of a clause's telescope, outermost first
+in-telescope : T.Telescope → TC A → TC A
+in-telescope [] m = m
+in-telescope ((x , a) ∷ tel) m = extendContext x a (in-telescope tel m)
+
+visibility-of : Arg Type → Visibility
+visibility-of (arg (arg-info v _) _) = v
+
+-- the hint of a clause of f, if it holds by refl
+clause-hint : Name → Clause → TC (List (Term × Type))
+clause-hint f (Clause.clause tel ps rhs) with pattern-args ps
+... | nothing = return []
+... | just args = catchTC (do
+      rhs ← in-telescope tel (normalise rhs)
+      let eq = def (quote _≡_) (hArg unknown ∷ hArg unknown ∷ vArg (def f args) ∷ vArg rhs ∷ [])
+      ty ← checkType (L.foldr (λ (x , a) t → pi a (abs x t)) eq tel) (agda-sort (Sort.lit 0))
+      pf ← checkType (L.foldr (λ (x , a) t → lam (visibility-of a) (abs x t)) (con (quote refl) []) tel) ty
+      return [ pf , ty ])
+    (return [])
+clause-hint f _ = return []
+
+
+-- the hints of the clauses of a function key  f
+clause-hints : Term → TC (List (Term × Type))
+clause-hints (def f []) = do
+  function cs ← getDefinition f
+    where _ → return []
+  L.concat <$> mapM (clause-hint f) cs
+clause-hints _ = return []
+
+-- The symbols of a problem grow until nothing is new: a new function
+-- brings its clauses and the sorts of its signature, and a new sort, if
+-- it is a datatype, its constructors and their sorts.
+record Closure : Set where
+  constructor closure
+  field
+    clauses : List (Term × Type)    -- clauses as hints, with their types
+    datatypes : List Datatype
+    sorts functions : List Term
+    signatures : List Function      -- of the functions seen so far
+
+-- Each round adds new keys, and they come from a finite set: clauses only
+-- of bare names, constructors only of datatypes without parameters, and
+-- the sorts of their signatures, all written in the files checked.  So a
+-- fixed point is reached; Agda cannot see it, as the keys come from
+-- getDefinition.  Datatypes with parameters would break this: for
+--   data T (A : Set) : Set where
+--     leaf : A → T A
+--     node : T (A × A) → T A
+-- the sorts T A, T (A × A), T ((A × A) × (A × A)), … never end.
+{-# TERMINATING #-}
+close : List Term → Closure → TC Closure
+close done c@(closure chs dts ss fs sigs) = do
+  let new = L.filterᵇ (λ k → 𝔹.not (k ∈ done)) (fs L.++ ss)
+  if L.null new then return c else do
+    -- clauses, outside the fragment left out as they are not needed
+    chs′ ← L.concat <$> mapM clause-hints new
+    chs′ , ss , fs′ ← foldrM collect-clause ([] , ss , fs) chs′
+    sigs′ ← mapM (λ f → (f ,_) <$> signature f) (L.filterᵇ (_∈ fs) new)
+    found ← mapM (λ s → (s ,_) <$> constructors-of s) new
+    let dts′ = L.concatMap (λ where (s , just cs) → [ s , cs ] ; _ → []) found
+    let ss = L.foldl (λ ss (_ , as , r) → L.foldl (λ ss a → add a ss) (add r ss) as) ss
+                     (sigs′ L.++ L.concatMap proj₂ dts′)
+    close (done L.++ new) (closure (chs L.++ chs′) (dts L.++ dts′) ss fs′ (sigs L.++ sigs′))
+  where
+    collect-clause : Term × Type → List (Term × Type) × List Term × List Term
+                   → TC (List (Term × Type) × List Term × List Term)
+    collect-clause ch (chs , acc) =
+      catchTC ((λ acc → ch ∷ chs , acc) <$> collect-formula 0 (proj₂ ch) acc) (return (chs , acc))
+
+-- The symbols of a goal and hints: the hints with the clauses of the
+-- functions, their types, the sorts that are not datatypes, the
+-- datatypes, and the functions that are not their constructors
+record Symbols : Set where
+  field
+    hints : List Term
+    hint-types : List Type
+    plain-sorts : List Term
+    datatypes : List Datatype
+    functions : List Function
+
+symbols : Type → List Term → TC Symbols
+symbols goal hs = do
+  htys ← mapM (λ h → inferType h >>= normalise) hs
+  ss , fs ← foldrM (collect-formula 0) ([] , []) (goal ∷ htys)
+  closure chs dts ss _ sigs ← close [] (closure [] [] ss fs [])
+  let constructors = L.map proj₁ (L.concatMap proj₂ dts)
+  return (record { hints = hs L.++ L.map proj₁ chs ; hint-types = htys L.++ L.map proj₂ chs
+                 ; plain-sorts = L.filterᵇ (λ s → 𝔹.not (s ∈ L.map proj₁ dts)) ss
+                 ; datatypes = dts
+                 ; functions = L.filterᵇ (λ (f , _) → 𝔹.not (f ∈ constructors)) sigs })
+
+-- A function symbol, named: its key, name, and the names of its argument
+-- and result sorts
+Symbol = Term × String × List String × String
+
+-- The symbols, named.  Sorts are named zsN, functions zfN, in the order of
+-- the binders of the proofs: the plain sorts, the datatypes, their
+-- constructors, the other functions; and the hints zaN.
+record Named : Set where
+  field
+    table : Table
+    plain-sorts : Table
+    datatypes : List ((Term × String) × List Symbol)
+    functions : List Symbol
+    hints : Table
+
+naming : Symbols → TC Named
+naming sy = do
+  let open Symbols sy
+  let tb = name-all "zs" 0 (plain-sorts L.++ L.map proj₁ datatypes)
+           L.++ name-all "zf" 0 (L.map proj₁ (L.concatMap proj₂ datatypes) L.++ L.map proj₁ functions)
+  ps ← mapM (λ s → (s ,_) <$> sym-of tb s) plain-sorts
+  dts ← mapM (λ (s , cs) → _,_ <$> ((s ,_) <$> sym-of tb s) <*> mapM (named tb) cs) datatypes
+  fs ← mapM (named tb) functions
+  return (record { table = tb ; plain-sorts = ps ; datatypes = dts ; functions = fs
+                 ; hints = name-all "za" 0 hints })
+  where
+    named : Table → Function → TC Symbol
+    named tb (k , as , r) = do
+      n ← sym-of tb k
+      as ← mapM (sym-of tb) as
+      r ← sym-of tb r
+      return (k , n , as , r)
+
+-- The keys, with their names and types, in the order of the binders of
+-- the proofs, given the types of the hints: the plain sorts, the
+-- datatypes, their constructors, each with its lemmas, the other
+-- functions, and the hints
+keys-of : Named → List String → List (Term × String × String)
+keys-of nm htys =
+  L.map (λ (k , s) → k , s , "Set") (plain-sorts L.++ L.map proj₁ datatypes)
+  L.++ L.concatMap (λ (_ , cs) → L.concatMap constructor-keys cs) datatypes
+  L.++ L.map symbol-key functions
+  L.++ L.zipWith (λ (h , n) ty → h , n , ty) hints htys
+  where
+    open Named nm
+    symbol-key : Symbol → Term × String × String
+    symbol-key (k , n , as , r) = k , n , arrows (as L.++ [ r ])
+
+    constructor-keys : Symbol → List (Term × String × String)
+    constructor-keys c@(_ , n , as , _) = symbol-key c ∷ constructor-lemmas n (L.length as)
+
+problem : Type → List Term → TC Problem
+problem goal hs = do
+  sy ← symbols goal hs
+  nm ← naming sy
+  let open Named nm
+  hfs ← mapM (tr-formula table hint-var hint-premise) (Symbols.hint-types sy)
+  g ← tr-formula table goal-var goal-premise goal
+  let smt = L.map (λ (_ , s) → dec-sort s 0) plain-sorts
+            L.++ (if L.null datatypes then [] else [ dec-types (L.map (λ ((_ , s) , cs) → s , L.map selectors cs) datatypes) ])
+            L.++ L.map dec-symbol functions
+            L.++ L.zipWith (λ (_ , n) f → assert n (vars f) (implication f)) hints hfs
+            L.++ [ assert-not "zg0" (vars g) (premises g) (Formula.conclusion g) ]
+  return (record { smt = smt ; keys = keys-of nm (L.map hint-type hfs)
+                 ; goal = L.map (λ (x , k , e) → x , k , agda-exp e) (Formula.binders g)
+                 ; conclusion = agda-exp (Formula.conclusion g) })
+  where
+    -- a constructor and its selectors
+    selectors : Symbol → Smt.Arg
+    selectors (_ , n , as , _) = n , L.zipWith (λ i a → n S.++ "-sel" S.++ show i , const a) (L.upTo (L.length as)) as
+
+    dec-symbol : Symbol → Smt
+    dec-symbol (_ , n , [] , r) = dec-const n (const r)
+    dec-symbol (_ , n , as , r) = dec-fun n (L.map const as) (const r)
 
 -- the variables of kind k among the binders bs of the goal, under bs
 locals : Kind → List (String × Kind) → List Term
 locals k bs = go (L.length bs) bs
   where
     go : ℕ → List (String × Kind) → List Term
-    go (suc n) ((_ , k′) ∷ bs) = (case (k , k′) of λ where
-      (sorted , sorted) → [ var n [] ]
-      (premise , premise) → [ var n [] ]
-      _ → []) L.++ go n bs
+    go (suc n) ((_ , k′) ∷ bs) = (if same-kind k k′ then [ var n [] ] else []) L.++ go n bs
     go _ _ = []
 
 -- the problem for a hole
 hole-problem : Hints → Term → TC Problem
 hole-problem hints hole = do
   goal ← inferType hole >>= normalise
-  hs ← split-hints <$> quoteTC hints
+  hs ← hint-terms hints
   problem goal hs
 
 -- t applied to more arguments
@@ -436,24 +697,23 @@ apply-to (def f as) ts = return (def f (as L.++ L.map vArg ts))
 apply-to (var i as) ts = return (var i (as L.++ L.map vArg ts))
 apply-to t _ = typeError (strErr "expected a name or a variable, found " ∷ termErr t ∷ [])
 
--- Fill a hole with a proof pf of the problem, applied to the terms of
--- the symbols and hints, and to the goal's binders
-fill-with : Table → List (String × Kind) → Term → Term → TC ⊤
-fill-with keys bs pf hole = do
+-- Fill a hole with a proof pf of a problem, applied to the terms ks of
+-- the symbols and hints, and to the goal's binders bs
+fill-with : List Term → List (String × Kind) → Term → Term → TC ⊤
+fill-with ks bs pf hole = do
   let n = L.length bs
-  t ← apply-to (weaken n pf) (L.map (weaken n ∘ proj₁) keys
-                              L.++ locals sorted bs L.++ locals premise bs)
+  t ← apply-to (weaken n pf) (L.map (weaken n) ks L.++ locals sorted bs L.++ locals premise bs)
   unify hole (L.foldr (λ (x , _) t → lam visible (abs x t)) t bs)
 
 fill : Problem → Term → Term → TC ⊤
-fill p = fill-with (Problem.keys p) (Problem.goal p)
+fill p = fill-with (L.map proj₁ (Problem.keys p)) (L.map (λ (x , k , _) → x , k) (Problem.goal p))
 
 macro
   -- The problem as text:  smt-problem (∀ x → x + ze ≡ x) (neutl ∷ [])
   smt-problem : Term → Hints → Term → TC ⊤
   smt-problem goal hints hole = do
     goal ← normalise goal
-    hs ← split-hints <$> quoteTC hints
+    hs ← hint-terms hints
     p ← problem goal hs
     unify hole (lit (string (print-prog (Problem.smt p))))
 
@@ -469,9 +729,8 @@ macro
   vampire-problem : Hints → Term → TC ⊤
   vampire-problem hints hole = do
     p ← hole-problem hints hole
-    let bs , _ = proof-binders (Problem.smt p)
     typeError (strErr (print-prog (Problem.smt p))
-               ∷ L.concatMap (λ (k , s) → strErr ("\n; " S.++ s S.++ " = ") ∷ termErr k ∷ [])
+               ∷ L.concatMap (λ (k , s , _) → strErr ("\n; " S.++ s S.++ " = ") ∷ termErr k ∷ [])
                              (Problem.keys p)
                L.++ L.map strErr
                  ( "\n;"
@@ -481,7 +740,7 @@ macro
                  ∷ "\n;      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda_term"
                  ∷ "\n; 3. Above this definition, add one of any name with the output of 2 indented as its body:"
                  ∷ ("\n;      proof : " S.++ proof-type p)
-                 ∷ ("\n;      proof " S.++ S.unwords (L.map proj₁ bs) S.++ " =")
+                 ∷ ("\n;      proof " S.++ S.unwords (L.map proj₁ (proof-binders p)) S.++ " =")
                  ∷ "\n;        <the output of 2>"
                  ∷ "\n;    _≡_, sym, trans, cong and letp (from Problem) must be in scope there."
                  ∷ "\n; 4. Replace vampire-problem by apply-proof, with the same hints:"
@@ -491,12 +750,14 @@ macro
   -- symbols, the hints and the goal's binders.  p is usually pasted by
   -- hand, or imported.
   apply-proof : Term → Hints → Term → TC ⊤
-  -- Only the keys and the goal's binders are needed, not the SMT text.
+  -- Only the keys and the goal's binders are needed: the formulas are not
+  -- translated, nor the types of the hints made.
   apply-proof pf hints hole = do
     goal ← inferType hole >>= normalise
-    hs ← split-hints <$> quoteTC hints
-    sy ← symbols goal hs
-    fill-with (keys-of sy hs) (goal-binders goal) pf hole
+    hs ← hint-terms hints
+    nm ← symbols goal hs >>= naming
+    fill-with (L.map proj₁ (keys-of nm (L.map (λ _ → "") (Named.hints nm))))
+              (formula-binders goal-var goal-premise goal) pf hole
 
 module Test where
 

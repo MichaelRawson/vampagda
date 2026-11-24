@@ -1,4 +1,7 @@
 {-# OPTIONS --allow-exec #-}
+-- A module parameter that only becomes part of a symbol: in X.h 3 V x the
+-- argument 3 is not forced by the type of X.h, but it comes before V,
+-- which is, so the symbol is X.h 3 V applied to x.
 module Phantom where
 
 open import Relation.Binary.PropositionalEquality

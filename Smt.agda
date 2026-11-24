@@ -19,6 +19,8 @@ data Smt : Set where
   dec-const : (name : Id) → Ty → Smt
   dec-sort : (name : Id) (level : ℕ) → Smt
   dec-type : (name : Id) (constructors : List Arg) → Smt
+  -- datatypes declared together, so that they may refer to each other
+  dec-types : List (Id × List Arg) → Smt
   dec-fun : (name : Id) (args : List Ty) → Ty → Smt
   assert : (name : Id)(vars : List Binder) (body : Exp) → Smt
   assert-not : (name : Id)(vars : List Binder) (imps : List Binder)
@@ -66,6 +68,10 @@ print-smt (dec-sort name lvl)
   = printf "(declare-sort %s %u)" name lvl
 print-smt (dec-type name constructors)
   = printf "(declare-datatype %s (%s))" name (print-args constructors)
+print-smt (dec-types ds)
+  = printf "(declare-datatypes (%s) (%s))"
+      (S.intersperse " " $ L.map (λ (n , _) → printf "(%s 0)" n) ds)
+      (S.intersperse " " $ L.map (λ (_ , cs) → printf "(%s)" (print-args cs)) ds)
 print-smt (dec-fun name args ty)
   = printf "(declare-fun %s (%s) %s)" name (S.intersperse " " $ L.map (print-ty) args)  (print-ty ty)
 print-smt (assert name vars body)

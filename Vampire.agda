@@ -48,7 +48,7 @@ open RawMonad {{...}}
 
 open import Smt using (print-prog)
 import Problem as P
-open P using (Hints; hole-problem; proof-type; proof-binders; fill; Kind; sorted; premise)
+open P using (Hints; hole-problem; proof-type; proof-binders; fill; sorted; premise)
 open P public using (Hints; []; _∷_; vampire-problem; apply-proof; letp)
 -- the constructors of List too, for the fields of Config; Agda tells
 -- them from those of Hints by the expected type
@@ -91,12 +91,16 @@ default-config = record
   ; proofs-module = "VampireProofs"
   }
 
--- run a program, fail if its exit code is not 0
-run : String → List String → String → TC String
-run exe args input = do
+-- run a program, fail with the heading and its output if its exit code is
+-- not 0
+run-or : String → String → List String → String → TC String
+run-or heading exe args input = do
   (code , out , err) ← execTC exe args input
   if code ≡ᵇ 0 then return out
-    else typeError (strErr (exe S.++ " failed:\n") ∷ strErr err ∷ strErr out ∷ [])
+    else typeError (strErr heading ∷ strErr err ∷ strErr out ∷ [])
+
+run : String → List String → String → TC String
+run exe = run-or (exe S.++ " failed:\n") exe
 
 -- whether Vampire found a proof, by its SZS status
 unsatisfiable : String → Bool
@@ -117,9 +121,10 @@ under : Type → (Type → TC Term) → TC Term
 under (pi a (abs x b)) k = (λ t → lam visible (abs x t)) <$> extendContext x a (under b k)
 under t k = k t
 
--- the body of a proof of the problem, by an isinglass back end
-prove : Config → String → String → TC String
-prove cfg backend problem = do
+-- the body of a proof of the problem, by an isinglass back end; complete:
+-- isinglass fails rather than leave holes for steps it cannot translate
+prove : Config → Bool → String → String → TC String
+prove cfg complete backend problem = do
   -- the exit code is not 0 on a time limit, 0 on other failures
   (_ , out , err) ← execTC vampire ("--input_syntax" ∷ "smtlib2" ∷ "-p" ∷ "tptp" ∷ vampire-args) problem
   if unsatisfiable out then return tt
@@ -127,8 +132,16 @@ prove cfg backend problem = do
   let flags = (if optimise then [ "--optimise" ] else [])
               L.++ (if L.null implicits then []
                     else [ "--implicits=" S.++ S.intersperse "," (L.map implicit-kind implicits) ])
-  run isinglass (flags L.++ "vampire" ∷ backend ∷ []) (proof-lines out)
-  where open Config cfg
+  run-or (if complete then holes else isinglass S.++ " failed:\n") isinglass
+         (flags L.++ (if complete then [ "--complete" ] else []) L.++ "vampire" ∷ backend ∷ [])
+         (proof-lines out)
+  where
+    open Config cfg
+    holes = S.concat
+      ( "isinglass cannot translate every step of Vampire's proof, so the\n"
+      ∷ "proof would have holes.  print-vampire-proof with the same hints\n"
+      ∷ "writes it with its holes to a module, for you to fill by hand.\n"
+      ∷ "isinglass said:\n" ∷ [])
 
 -- Agda's error for a proof that does not check is lost (catchTC drops
 -- it), and would point into the proof text anyway; the manual path shows
@@ -140,11 +153,13 @@ rejected body = typeError (L.map strErr
   ∷ "and follow its steps with this proof as the output of step 2:\n\n"
   ∷ body ∷ []))
 
--- prove the goal of a hole, declare the proof and fill the hole with it
+-- prove the goal of a hole, declare the proof and fill the hole with it;
+-- isinglass fails rather than leave holes for steps it cannot translate
+-- (complete), which a declared proof could not have
 run-vampire : Config → Hints → Term → TC ⊤
 run-vampire cfg hints hole = do
   p ← hole-problem hints hole
-  body ← prove cfg "agda_term" (print-prog (P.Problem.smt p))
+  body ← prove cfg true "agda_term" (print-prog (P.Problem.smt p))
   f ← freshName "vampire-proof"
   inContext [] (do
     ty ← checkFromStringTC (proof-type p) (agda-sort (Sort.lit 1))
@@ -193,16 +208,11 @@ printed k = do
 -- terms of its symbols and hints: the goal's variables, then its premises
 goal-binders : P.Problem → List String × List String
 goal-binders p = let bs = P.Problem.goal p in
-  L.map proj₁ bs , L.map proj₁ (L.filterᵇ (sorted? ∘ proj₂) bs L.++ L.filterᵇ (not ∘ sorted? ∘ proj₂) bs)
-  where
-    open import Function using (_∘_)
-    sorted? : Kind → Bool
-    sorted? sorted = true
-    sorted? premise = false
+  L.map proj₁ bs , L.map proj₁ (P.of-kind sorted bs L.++ P.of-kind premise bs)
 
 -- the proof module: the proof of the problem, in isinglass's module form
 proof-module : String → P.Problem → String → String
-proof-module m p body = let bs , _ = proof-binders (P.Problem.smt p) in S.concat
+proof-module m p body = let bs = proof-binders p in S.concat
   ( "module " ∷ m ∷ " where\n\n"
   ∷ "-- written by print-vampire-proof: Vampire's proof, translated by isinglass\n\n"
   ∷ "open import Agda.Builtin.Equality\n"
@@ -220,7 +230,8 @@ keep-proof explicit cfg label hints hole = do
   if module-part label then return tt
     else typeError (strErr ("not a name for a module: \"" S.++ label S.++ "\"") ∷ [])
   p ← hole-problem hints hole
-  body ← prove cfg "agda" (print-prog (P.Problem.smt p))
+  -- holes, if any, are left in the module, for the user to fill
+  body ← prove cfg false "agda" (print-prog (P.Problem.smt p))
   here ← current-module
   let parts = proofs-module ∷ here L.++ [ label ]
   let m = S.intersperse "." parts

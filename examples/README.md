@@ -12,6 +12,13 @@ see `../tools/executables`).
 - `WithLists.agda`: `Data.List` in scope next to the hints.
 - `CustomConfig.agda`: `by-vampire-with` a longer time limit, and without
   isinglass's optimisations.
+- `Clauses.agda`: the clauses of the functions in a problem (`_+_`, `_*_`)
+  are hints too, proved by `refl`.
+- `Datatypes.agda`: ℕ and a datatype of our own are declared to Vampire as
+  datatypes, with literals; its injectivity and congruence steps are
+  translated by lemmas made with the problem.  It needs a recent Vampire
+  (5.1.1, master of November 2026): with an older one, isinglass cannot
+  translate the proof.
 
 Keeping a proof, so that a lemma no longer runs the provers at every
 check: `print-vampire-proof "name" hints` writes the proof to a module of
@@ -38,6 +45,12 @@ These fail on purpose, with the error in their `-- expect-error:` line:
 
 - `Fail.agda`: a non-theorem; Vampire finds no proof.
 - `FailDep.agda`: a dependent sort (`Vec V n`), rejected before Vampire runs.
+- `FailHoles.agda`: a step that isinglass cannot translate (distinctness of
+  constructors); `by-vampire` asks it for a proof without holes.
 
-`../tools/test.sh` checks all of these and `../Problem.agda` from scratch;
-`../tools/test.sh --no-provers` only those without `--allow-exec`.
+`All.agda` imports `../Problem.agda` and every example expected to check,
+so `agda All.agda` checks them in one go; an example whose interface is up
+to date is not checked again, nor its macros run.
+`../tools/test.sh` checks all of these and `../Problem.agda` from scratch,
+the failing ones too, and that `All.agda` lists every example expected to
+check; `../tools/test.sh --no-provers` only those without `--allow-exec`.

@@ -1,4 +1,7 @@
 {-# OPTIONS --allow-exec #-}
+-- The constructors of List in scope next to those of Hints: the hints
+-- (neutl ∷ comm ∷ []) are still read as Hints, as the macro takes that
+-- type, and xs as a List.
 module WithLists where
 
 open import Relation.Binary.PropositionalEquality

@@ -1,4 +1,5 @@
 {-# OPTIONS --allow-exec #-}
+-- by-vampire-with a Config other than default-config.
 module CustomConfig where
 
 open import Relation.Binary.PropositionalEquality

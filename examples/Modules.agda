@@ -21,6 +21,13 @@ module Params (V : Set) (ze : V) (_+_ : V → V → V) (-_ : V → V)
   neg-neg : ∀ x → - (- x) ≡ x
   neg-neg = by-vampire (neutl ∷ negl ∷ assoc ∷ [])
 
+  -- hints can be a list defined once and reused
+  group : Hints
+  group = neutl ∷ negl ∷ assoc ∷ []
+
+  neutr : ∀ x → x + ze ≡ x
+  neutr = by-vampire group
+
   -- inside the module, its own definitions appear without the
   -- parameters (def _-_ [x , y]), and getType agrees
   postulate
