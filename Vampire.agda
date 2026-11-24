@@ -49,7 +49,7 @@ open RawMonad {{...}}
 open import Smt using (print-prog)
 import Problem as P
 open P using (Hints; hole-problem; proof-type; proof-binders; fill; sorted; premise)
-open P public using (Hints; []; _∷_; vampire-problem; apply-proof; letp)
+open P public using (Hints; []; _∷_; vampire-problem; apply-proof; letp; ⊥; ⊥-elim)
 -- the constructors of List too, for the fields of Config; Agda tells
 -- them from those of Hints by the expected type
 open import Data.List public using ([]; _∷_)
@@ -208,7 +208,7 @@ proof-module m p body = let bs = proof-binders p in S.concat
   ( "module " ∷ m ∷ " where\n\n"
   ∷ "-- written by print-vampire-proof: Vampire's proof, translated by isinglass\n\n"
   ∷ "open import Agda.Builtin.Equality\n"
-  ∷ "open import Data.Empty using (⊥-elim)\n"
+  ∷ "open import Data.Empty using (⊥; ⊥-elim)\n"
   ∷ "open import Data.Sum.Base using ([_,_]′)\n"
   ∷ "open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; subst)\n\n"
   ∷ "letp : {A B : Set} → A → (A → B) → B\n"

@@ -44,6 +44,11 @@ open RawMonad {{...}}
 
 open import Smt hiding (Arg)
 
+-- the lemmas that constructors are distinct end in ⊥, and isinglass uses
+-- them by ⊥-elim: proofs, as text, need both in scope where they are
+-- checked
+open import Data.Empty public using (⊥; ⊥-elim)
+
 private variable
   A B : Set
 
@@ -488,6 +493,29 @@ constructor-lemmas n k =
                            L.++ L.replicate r (vArg (Pattern.con (quote refl) [])))
                           (con (quote refl) []) ] []
 
+-- The lemmas that the constructors cs of a datatype (names, and numbers of
+-- arguments) are distinct, for each order of each pair, with their names
+-- and types:  c-d-dist : ∀ zb0 … zc0 … → c zb0 … ≡ d zc0 … → ⊥,  proved
+-- by  λ { x₀ … xₙ₋₁ () }.
+distinctness-lemmas : List (String × ℕ) → List (Term × String × String)
+distinctness-lemmas cs =
+  L.concatMap (λ (c , j) → L.concatMap (λ (d , k) → if does (c S.≟ d) then [] else [ lemma c j d k ]) cs) cs
+  where
+    -- λ { x₀ … xₙ₋₁ () }
+    impossible : ℕ → Term
+    impossible n = pat-lam [ Clause.absurd-clause (L.map (λ i → "x" S.++ show i , vArg unknown) (L.upTo n) L.++ [ "e" , vArg unknown ])
+                           (L.map (λ i → vArg (Pattern.var (n ∸ i))) (L.upTo n) L.++ [ vArg (Pattern.absurd 0) ]) ] []
+
+    lemma : String → ℕ → String → ℕ → Term × String × String
+    lemma c j d k = impossible (j Data.Nat.+ k) , c S.++ "-" S.++ d S.++ "-dist"
+                  , foralls S.++ S.unwords (c ∷ xs) S.++ " ≡ " S.++ S.unwords (d ∷ ys) S.++ " → ⊥"
+      where
+        xs ys : List String
+        xs = L.map (λ i → "zb" S.++ show i) (L.upTo j)
+        ys = L.map (λ i → "zc" S.++ show i) (L.upTo k)
+        foralls : String
+        foralls = if L.null (xs L.++ ys) then "" else "∀ " S.++ S.unwords (xs L.++ ys) S.++ " → "
+
 ------------------------------------------------------------------------
 -- The clauses of defined functions, as hints
 --
@@ -641,12 +669,13 @@ naming sy = do
 
 -- The keys, with their names and types, in the order of the binders of
 -- the proofs, given the types of the hints: the plain sorts, the
--- datatypes, their constructors, each with its lemmas, the other
--- functions, and the hints
+-- datatypes, their constructors, each with its lemmas, and the lemmas that
+-- they are distinct, the other functions, and the hints
 keys-of : Named → List String → List (Term × String × String)
 keys-of nm htys =
   L.map (λ (k , s) → k , s , "Set") (plain-sorts L.++ L.map proj₁ datatypes)
-  L.++ L.concatMap (λ (_ , cs) → L.concatMap constructor-keys cs) datatypes
+  L.++ L.concatMap (λ (_ , cs) → L.concatMap constructor-keys cs
+                                 L.++ distinctness-lemmas (L.map (λ (_ , n , as , _) → n , L.length as) cs)) datatypes
   L.++ L.map symbol-key functions
   L.++ L.zipWith (λ (h , n) ty → h , n , ty) hints htys
   where

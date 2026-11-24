@@ -15,14 +15,14 @@ see `../tools/executables`).
 - `Clauses.agda`: the clauses of the functions in a problem (`_+_`, `_*_`)
   are hints too, proved by `refl`.
 - `Datatypes.agda`: ℕ and a datatype of our own are declared to Vampire as
-  datatypes, with literals; its injectivity and congruence steps are
-  translated by lemmas made with the problem.  It needs a recent Vampire
-  (5.1.1, master of November 2026): with an older one, isinglass cannot
-  translate the proof.
+  datatypes, with literals; its injectivity, congruence and distinctness
+  steps are translated by lemmas made with the problem.  It needs a recent
+  Vampire (5.1.1, master of November 2026): with an older one, isinglass
+  cannot translate the proof.
 - `Complex.agda`: the running example of the paper.  The complex numbers
   are a record of operations, roots of unity and laws, built over a record
   of axioms of the reals; Vampire proves the laws, in casc mode, with laws
-  of the reals and earlier lemmas as hints.  About 40 s.
+  of the reals and earlier lemmas as hints.  About 20 s.
 
 Keeping a proof, so that a lemma no longer runs the provers at every
 check: `print-vampire-proof "name" hints` writes the proof to a module of
@@ -52,12 +52,14 @@ These fail on purpose, with the error in their `-- expect-error:` line:
 
 - `Fail.agda`: a non-theorem; Vampire finds no proof.
 - `FailDep.agda`: a dependent sort (`Vec V n`), rejected before Vampire runs.
-- `FailHoles.agda`: a step that isinglass cannot translate (distinctness of
-  constructors); `by-vampire` asks it for a proof without holes.
+- `FailHoles.agda`: a step that isinglass cannot translate (a case split on
+  ℕ, by Vampire's exhaustiveness axiom); `by-vampire` asks it for a proof
+  without holes.
 
 `All.agda` imports `../Problem.agda` and every example expected to check
-but `Complex.agda` (slow), so `agda All.agda` checks them in one go; an example whose interface is up
-to date is not checked again, nor its macros run.
+but `Complex.agda` (slow), so `agda All.agda` checks them in one go; an
+example whose interface is up to date is not checked again, nor its macros
+run.
 `../tools/test.sh` checks all of these and `../Problem.agda` from scratch,
 the failing ones too, and notes the examples expected to check that
 `All.agda` leaves out; `../tools/test.sh --no-provers` only those without

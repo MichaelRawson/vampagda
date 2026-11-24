@@ -3,7 +3,7 @@ module VampireProofs.Printed.ze-uniq where
 -- written by print-vampire-proof: Vampire's proof, translated by isinglass
 
 open import Agda.Builtin.Equality
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Sum.Base using ([_,_]′)
 open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; subst)
 
