@@ -50,8 +50,9 @@ Concretely, we integrate Agda --- based on Martin‑Löf type theory --- with
 Agda's reflection facilities to extract the current goal and environment and to
 emit Vampire problems. This reflection‑based technique does not require any
 changes to Agda. \vampire's proof output, when successful, is translated back into
-Agda using a compact reconstruction engine implemented in Prolog: Prolog's
-native search facilities map naturally to the reconstruction task. The
+Agda using \textsc{Isinglass}, a compact reconstruction engine implemented in Prolog: Prolog's
+native search facilities map naturally to the reconstruction task.
+\vampire's classical clausal proofs are rendered constructive by reading each clause in the style of Friedman's $A$-translation. The
 resulting proof term is then certified by Agda's typechecker.
 
 A central claim of this work is that such lightweight integration --- applying

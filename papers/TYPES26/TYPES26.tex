@@ -171,15 +171,13 @@
   A central difficulty arises from the fact that most ATPs operate in classical
   first‑order logic, whereas these proof assistants are grounded in constructive
   dependent type theory. We identify an expressive fragment of both
-  languages---essentially equational Horn---that admits sound, straightforward translations in both directions.
+  languages---essentially equational clausal logic---that admits sound, straightforward translations in both directions.
   %
   The approach produces a prototype system for Agda forwarding
   proof obligations to the ATP \vampire, then transforming the resulting classical
   proof into a constructive proof term that Agda can type‑check. The
   prototype automatically derives proofs concerning the properties of a complex field equipped with roots of unity,
   which took professional Agda developers two full days to complete.
-  The required engineering effort is modest, and we anticipate that the
-  methodology will extend readily to other ATPs and proof assistants.
 \end{abstract}
 
 \input{intro}
@@ -189,9 +187,6 @@
 \input{discussion}
 \input{related}
 \input{conclusions}
-
-\paragraph*{Statement on Large Language Models}
-None of the results or the content here are produced by LLM. However, we did employ tools to spell‑ and style‑check human‑written text, with careful inspection of the outcomes.
 
 \bibliography{TYPES26}
 \end{document}

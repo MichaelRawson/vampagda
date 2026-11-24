@@ -17,7 +17,7 @@ Perhaps confusingly, terms can be Boolean~\cite{fool}.
 On the other hand, type-theoretic systems often make no such distinction: there are simply terms, stratified by the has-type relation $t : \tau$.
 Our task here is to reconcile the type system of Agda and the logic of \vampire: we will now describe both, after introducing some notation.
 
-\subsection{Horn Logic and Notation}
+\subsection{Clausal Logic and Notation}
 We will make use of the Horn fragment of first-order logic, which we now briefly recall.
 An \emph{atom} $P(t_1, \ldots, t_n)$ is a predicate $P$ applied to terms $t_i$, and a \emph{literal} $L$ is either an atom $A$ or its negation $\lnot A$.
 Equations $s = t$ are merely a special atom with two arguments.
@@ -60,7 +60,7 @@ Given the audience, we would like to make a few clarifications about \vampire an
 \noindent
 \vampire, like other saturation-based ATPs, works by refutation.
 Given an input containing axioms and a conjecture, the conjecture is negated and added to the axioms to form an input set of formulae.
-These formulae are then preprocessed into \emph{clause normal form} (CNF), a set of clauses.
+These formulae are then transformed into \emph{clause normal form} (CNF), a set of clauses.
 % These are written without the quantifier, so that $\lnot P(x, c) \vee Q(x, y)$ means $\forall x\forall y.~\lnot P(x, c) \vee Q(x, y)$.
 % Associativity and commutativity of $\vee$ is considered implicit.
 \emph{Search} now begins: \vampire applies the inference rules of its calculus to derive more and more consequences of the clauses, working fairly so that a proof --- if it exists --- will eventually be found.
