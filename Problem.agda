@@ -51,10 +51,6 @@ mapM : (A → TC B) → List A → TC (List B)
 mapM f [] = return []
 mapM f (x ∷ xs) = _∷_ <$> f x <*> mapM f xs
 
-foldrM : (A → B → TC B) → B → List A → TC B
-foldrM f b [] = return b
-foldrM f b (x ∷ xs) = foldrM f b xs >>= f x
-
 -- isinglass binds the steps of a proof by letp, not let: Agda does not
 -- unfold a definition, so each step is checked once and stays shared,
 -- where a let is substituted into every use.  Proofs need it in scope.
@@ -219,46 +215,18 @@ signature k = inferType k >>= normalise >>= go 0
 
 
 ------------------------------------------------------------------------
--- Collecting the symbols of a formula
+-- Reading formulas
+--
+-- A formula is read once, into a tree whose leaves are keys, the terms
+-- its symbols stand for: its keys are collected from the tree, named,
+-- and the tree is then renamed to SMT over the names.
 
-collect-args : ℕ → List Bool → List (Arg Term) → List Term → TC (List Term)
-
-collect-app : ℕ → Term → List (Arg Term) → List Term → TC (List Term)
-collect-app d h as ks = do
-  k , fl ← split-app d h as
-  collect-args d fl as (add k ks)
-
-collect-term : ℕ → Term → List Term → TC (List Term)
-collect-term d t@(var i as) ks = if (i <ᵇ d) 𝔹.∧ L.null as then return ks
-                                 else collect-app d t as ks
-collect-term d t@(def f as) ks = collect-app d t as ks
-collect-term d t@(con c as) ks = collect-app d t as ks
-collect-term d (lit (nat zero)) ks = return (add zero-key ks)
-collect-term d (lit (nat (suc _))) ks = return (add suc-key (add zero-key ks))
-collect-term d t ks = typeError (strErr "cannot translate the term " ∷ strErr (showTerm t) ∷ [])
-
-collect-args d (true ∷ fl) (arg _ t ∷ as) ks = collect-term d t ks >>= collect-args d fl as
-collect-args d (_ ∷ fl) (_ ∷ as) ks = collect-args d fl as ks
-collect-args d _ _ ks = return ks
-
--- (sorts , functions) of a formula ∀ xs → premises → x ≡ y
-collect-formula : ℕ → Type → List Term × List Term → TC (List Term × List Term)
-collect-formula d (≡-type A x y) (ss , fs) = do
-  A ← closed-sort d A
-  fs ← collect-term d x fs >>= collect-term d y
-  return (add A ss , fs)
-collect-formula d (pi (arg _ (≡-type A x y)) (abs _ b)) (ss , fs) = do
-  A ← closed-sort d A
-  fs ← collect-term d x fs >>= collect-term d y
-  collect-formula (suc d) b (add A ss , fs)
-collect-formula d (pi (arg _ a) (abs _ b)) (ss , fs) = do
-  a ← closed-sort d a
-  collect-formula (suc d) b (add a ss , fs)
-collect-formula _ _ acc = return acc
-
-
-------------------------------------------------------------------------
--- Translation over the opaque names
+-- a term or a sort over keys
+data KExp : Set where
+  kvar : String → KExp               -- a variable bound in the formula
+  kapp : Term → List KExp → KExp     -- a function symbol applied
+  keq : Term → KExp → KExp → KExp    -- an equation, at a sort
+  ksort : Term → KExp                -- a sort, of a variable
 
 lookup-var : List String → ℕ → TC String
 lookup-var (x ∷ xs) zero = return x
@@ -266,38 +234,32 @@ lookup-var (x ∷ xs) (suc n) = lookup-var xs n
 lookup-var [] _ = typeError (strErr "wrong de Bruijn index" ∷ [])
 
 -- bs: names of the variables bound in the formula, innermost first
-tr-args : Table → List String → List Bool → List (Arg Term) → TC (List Exp)
+read-args : List String → List Bool → List (Arg Term) → TC (List KExp)
 
-tr-app : Table → List String → Term → List (Arg Term) → TC Exp
-tr-app tb bs h as = do
+read-app : List String → Term → List (Arg Term) → TC KExp
+read-app bs h as = do
   k , fl ← split-app (L.length bs) h as
-  call <$> sym-of tb k <*> tr-args tb bs fl as
+  kapp k <$> read-args bs fl as
 
-tr-term : Table → List String → Term → TC Exp
-tr-term tb bs t@(var i as) = if (i <ᵇ L.length bs) 𝔹.∧ L.null as
-  then Smt.var <$> lookup-var bs i
-  else tr-app tb bs t as
-tr-term tb bs t@(def f as) = tr-app tb bs t as
-tr-term tb bs t@(con c as) = tr-app tb bs t as
-tr-term tb bs (lit (nat n)) = tr-nat n
+read-term : List String → Term → TC KExp
+read-term bs t@(var i as) = if (i <ᵇ L.length bs) 𝔹.∧ L.null as
+  then kvar <$> lookup-var bs i
+  else read-app bs t as
+read-term bs t@(def f as) = read-app bs t as
+read-term bs t@(con c as) = read-app bs t as
+read-term bs (lit (nat n)) = return (nat-exp n)
   where
-    tr-nat : ℕ → TC Exp
-    tr-nat zero = (λ z → call z []) <$> sym-of tb zero-key
-    tr-nat (suc n) = do
-      s ← sym-of tb suc-key
-      e ← tr-nat n
-      return (call s [ e ])
-tr-term _ _ t = typeError (strErr "cannot translate the term " ∷ strErr (showTerm t) ∷ [])
+    nat-exp : ℕ → KExp
+    nat-exp zero = kapp zero-key []
+    nat-exp (suc n) = kapp suc-key [ nat-exp n ]
+read-term _ t = typeError (strErr "cannot translate the term " ∷ strErr (showTerm t) ∷ [])
 
-tr-args tb bs (true ∷ fl) (arg _ t ∷ as) = _∷_ <$> tr-term tb bs t <*> tr-args tb bs fl as
-tr-args tb bs (_ ∷ fl) (_ ∷ as) = tr-args tb bs fl as
-tr-args tb bs _ _ = return []
+read-args bs (true ∷ fl) (arg _ t ∷ as) = _∷_ <$> read-term bs t <*> read-args bs fl as
+read-args bs (_ ∷ fl) (_ ∷ as) = read-args bs fl as
+read-args bs _ _ = return []
 
-tr-eq : Table → List String → Term → Term → TC Exp
-tr-eq tb bs x y = do
-  x ← tr-term tb bs x
-  y ← tr-term tb bs y
-  return (call "=" (x ∷ y ∷ []))
+read-eq : List String → Type → Term → Term → TC KExp
+read-eq bs A x y = keq <$> closed-sort (L.length bs) A <*> read-term bs x <*> read-term bs y
 
 -- A binder of a formula is either a variable of some sort or a premise
 data Kind : Set where
@@ -309,19 +271,23 @@ same-kind premise premise = true
 same-kind _ _ = false
 
 -- ∀ xs → premises → x ≡ y: its binders in order, with their kinds and
--- their sorts or equations, and its conclusion
-record Formula : Set where
+-- their sorts or equations, and its conclusion; over keys (E = KExp) or
+-- over names (E = Exp)
+record Formula′ (E : Set) : Set where
   field
-    binders : List (String × Kind × Exp)
-    conclusion : Exp
+    binders : List (String × Kind × E)
+    conclusion : E
+
+KFormula = Formula′ KExp
+Formula = Formula′ Exp
 
 -- the binders of a kind
 of-kind : {A : Set} → Kind → List (String × Kind × A) → List (String × A)
 of-kind k = L.map (λ (x , _ , a) → x , a) ∘ L.filterᵇ (λ (_ , k′ , _) → same-kind k k′)
 
 vars premises : Formula → List Binder
-vars = of-kind sorted ∘ Formula.binders
-premises = of-kind premise ∘ Formula.binders
+vars = of-kind sorted ∘ Formula′.binders
+premises = of-kind premise ∘ Formula′.binders
 
 -- The binders of ∀ xs → premises → x ≡ y, in order: variables get names
 -- from `vname`, premises from `pname`
@@ -333,21 +299,59 @@ formula-binders vname pname = go 0 0
     go v p (pi _ (abs _ b)) = (vname v , sorted) ∷ go (suc v) p b
     go _ _ _ = []
 
-tr-formula : Table → (vname pname : ℕ → String) → Type → TC Formula
-tr-formula tb vname pname ty = go [] (L.map proj₁ (formula-binders vname pname ty)) ty
+read-formula : (vname pname : ℕ → String) → Type → TC KFormula
+read-formula vname pname ty = go [] (L.map proj₁ (formula-binders vname pname ty)) ty
   where
     -- under the binders bs, with the names ns of the ones to come
-    go : List String → List String → Type → TC Formula
-    go bs _ (≡-type _ x y) = (λ e → record { binders = [] ; conclusion = e }) <$> tr-eq tb bs x y
-    go bs (n ∷ ns) (pi (arg _ (≡-type _ x y)) (abs _ b)) = do
-      e ← tr-eq tb bs x y
+    go : List String → List String → Type → TC KFormula
+    go bs _ (≡-type A x y) = (λ e → record { binders = [] ; conclusion = e }) <$> read-eq bs A x y
+    go bs (n ∷ ns) (pi (arg _ (≡-type A x y)) (abs _ b)) = do
+      e ← read-eq bs A x y
       f ← go (n ∷ bs) ns b
-      return (record f { binders = (n , premise , e) ∷ Formula.binders f })
+      return (record f { binders = (n , premise , e) ∷ Formula′.binders f })
     go bs (n ∷ ns) (pi (arg _ a) (abs _ b)) = do
-      s ← closed (L.length bs) a >>= sym-of tb
+      s ← closed-sort (L.length bs) a
       f ← go (n ∷ bs) ns b
-      return (record f { binders = (n , sorted , const s) ∷ Formula.binders f })
+      return (record f { binders = (n , sorted , ksort s) ∷ Formula′.binders f })
     go _ _ t = typeError (strErr "expected ∀ xs → premises → x ≡ y, found " ∷ termErr t ∷ [])
+
+-- The sorts and functions of formulas, added to (ss , fs) in the order of
+-- occurrence
+keys-exps : List KExp → List Term × List Term → List Term × List Term
+
+keys-exp : KExp → List Term × List Term → List Term × List Term
+keys-exp (kvar _) acc = acc
+keys-exp (kapp k es) (ss , fs) = keys-exps es (ss , add k fs)
+keys-exp (keq A x y) acc = let ss , fs = keys-exp y (keys-exp x acc) in add A ss , fs
+keys-exp (ksort s) (ss , fs) = add s ss , fs
+
+keys-exps [] acc = acc
+keys-exps (e ∷ es) acc = keys-exps es (keys-exp e acc)
+
+keys-formula : KFormula → List Term × List Term → List Term × List Term
+keys-formula f acc = keys-exp (Formula′.conclusion f)
+                              (L.foldl (λ acc (_ , _ , e) → keys-exp e acc) acc (Formula′.binders f))
+
+-- Renaming over the names of the table, which has every key of the
+-- formula: they were collected from it
+name-of : Table → Term → String
+name-of [] _ = "?"
+name-of ((k′ , s) ∷ tb) k = if does (k′ T.≟ k) then s else name-of tb k
+
+smt-exps : Table → List KExp → List Exp
+
+smt-exp : Table → KExp → Exp
+smt-exp tb (kvar x) = var x
+smt-exp tb (kapp k es) = call (name-of tb k) (smt-exps tb es)
+smt-exp tb (keq _ x y) = call "=" (smt-exp tb x ∷ smt-exp tb y ∷ [])
+smt-exp tb (ksort s) = const (name-of tb s)
+
+smt-exps tb [] = []
+smt-exps tb (e ∷ es) = smt-exp tb e ∷ smt-exps tb es
+
+smt-formula : Table → KFormula → Formula
+smt-formula tb f = record { binders = L.map (λ (x , k , e) → x , k , smt-exp tb e) (Formula′.binders f)
+                          ; conclusion = smt-exp tb (Formula′.conclusion f) }
 
 -- the names of the binders of hints and of the goal
 hint-var hint-premise goal-var goal-premise : ℕ → String
@@ -358,7 +362,7 @@ goal-premise i = "zh" S.++ show i
 
 -- Premises p₁ … pₙ and the conclusion e give (or (not p₁) … (or (not pₙ) e))
 implication : Formula → Exp
-implication f = L.foldr (λ (_ , p) e → call "or" (call "not" (p ∷ []) ∷ e ∷ [])) (Formula.conclusion f) (premises f)
+implication f = L.foldr (λ (_ , p) e → call "or" (call "not" (p ∷ []) ∷ e ∷ [])) (Formula′.conclusion f) (premises f)
 
 
 ------------------------------------------------------------------------
@@ -545,7 +549,7 @@ clause-hints _ = return []
 record Closure : Set where
   constructor closure
   field
-    clauses : List (Term × Type)    -- clauses as hints, with their types
+    clauses : List (Term × KFormula)  -- clauses as hints, with their types
     datatypes : List Datatype
     sorts functions : List Term
     signatures : List Function      -- of the functions seen so far
@@ -565,8 +569,8 @@ close done c@(closure chs dts ss fs sigs) = do
   let new = L.filterᵇ (λ k → 𝔹.not (k ∈ done)) (fs L.++ ss)
   if L.null new then return c else do
     -- clauses, outside the fragment left out as they are not needed
-    chs′ ← L.concat <$> mapM clause-hints new
-    chs′ , ss , fs′ ← foldrM collect-clause ([] , ss , fs) chs′
+    chs′ ← L.concat <$> (L.concat <$> mapM clause-hints new >>= mapM read-clause)
+    let ss , fs′ = L.foldr (keys-formula ∘ proj₂) (ss , fs) chs′
     sigs′ ← mapM (λ f → (f ,_) <$> signature f) (L.filterᵇ (_∈ fs) new)
     found ← mapM (λ s → (s ,_) <$> constructors-of s) new
     let dts′ = L.concatMap (λ where (s , just cs) → [ s , cs ] ; _ → []) found
@@ -574,29 +578,30 @@ close done c@(closure chs dts ss fs sigs) = do
                      (sigs′ L.++ L.concatMap proj₂ dts′)
     close (done L.++ new) (closure (chs L.++ chs′) (dts L.++ dts′) ss fs′ (sigs L.++ sigs′))
   where
-    collect-clause : Term × Type → List (Term × Type) × List Term × List Term
-                   → TC (List (Term × Type) × List Term × List Term)
-    collect-clause ch (chs , acc) =
-      catchTC ((λ acc → ch ∷ chs , acc) <$> collect-formula 0 (proj₂ ch) acc) (return (chs , acc))
+    read-clause : Term × Type → TC (List (Term × KFormula))
+    read-clause (pf , ty) =
+      catchTC ((λ f → [ pf , f ]) <$> read-formula hint-var hint-premise ty) (return [])
 
--- The symbols of a goal and hints: the hints with the clauses of the
--- functions, their types, the sorts that are not datatypes, the
+-- The symbols of a goal and hints: the goal and the hints with the
+-- clauses of the functions, read, the sorts that are not datatypes, the
 -- datatypes, and the functions that are not their constructors
 record Symbols : Set where
   field
+    goal : KFormula
     hints : List Term
-    hint-types : List Type
+    hint-formulas : List KFormula
     plain-sorts : List Term
     datatypes : List Datatype
     functions : List Function
 
 symbols : Type → List Term → TC Symbols
 symbols goal hs = do
-  htys ← mapM (λ h → inferType h >>= normalise) hs
-  ss , fs ← foldrM (collect-formula 0) ([] , []) (goal ∷ htys)
+  g ← read-formula goal-var goal-premise goal
+  hfs ← mapM (λ h → inferType h >>= normalise >>= read-formula hint-var hint-premise) hs
+  let ss , fs = L.foldr keys-formula ([] , []) (g ∷ hfs)
   closure chs dts ss _ sigs ← close [] (closure [] [] ss fs [])
   let constructors = L.map proj₁ (L.concatMap proj₂ dts)
-  return (record { hints = hs L.++ L.map proj₁ chs ; hint-types = htys L.++ L.map proj₂ chs
+  return (record { goal = g ; hints = hs L.++ L.map proj₁ chs ; hint-formulas = hfs L.++ L.map proj₂ chs
                  ; plain-sorts = L.filterᵇ (λ s → 𝔹.not (s ∈ L.map proj₁ dts)) ss
                  ; datatypes = dts
                  ; functions = L.filterᵇ (λ (f , _) → 𝔹.not (f ∈ constructors)) sigs })
@@ -657,16 +662,16 @@ problem goal hs = do
   sy ← symbols goal hs
   nm ← naming sy
   let open Named nm
-  hfs ← mapM (tr-formula table hint-var hint-premise) (Symbols.hint-types sy)
-  g ← tr-formula table goal-var goal-premise goal
+  let hfs = L.map (smt-formula table) (Symbols.hint-formulas sy)
+  let g = smt-formula table (Symbols.goal sy)
   let smt = L.map (λ (_ , s) → dec-sort s 0) plain-sorts
             L.++ (if L.null datatypes then [] else [ dec-types (L.map (λ ((_ , s) , cs) → s , L.map selectors cs) datatypes) ])
             L.++ L.map dec-symbol functions
             L.++ L.zipWith (λ (_ , n) f → assert n (vars f) (implication f)) hints hfs
-            L.++ [ assert-not "zg0" (vars g) (premises g) (Formula.conclusion g) ]
+            L.++ [ assert-not "zg0" (vars g) (premises g) (Formula′.conclusion g) ]
   return (record { smt = smt ; keys = keys-of nm (L.map hint-type hfs)
-                 ; goal = L.map (λ (x , k , e) → x , k , agda-exp e) (Formula.binders g)
-                 ; conclusion = agda-exp (Formula.conclusion g) })
+                 ; goal = L.map (λ (x , k , e) → x , k , agda-exp e) (Formula′.binders g)
+                 ; conclusion = agda-exp (Formula′.conclusion g) })
   where
     -- a constructor and its selectors
     selectors : Symbol → Smt.Arg
