@@ -728,7 +728,7 @@ macro
   --
   --   proof : (zs0 : Set) → … → conclusion
   --   proof zs0 … =
-  --     <the output of  ising vampire agda_term>
+  --     <the output of  ising vampire agda>
   --
   -- to be used with  apply-proof proof hints.
   vampire-problem : Hints → Term → TC ⊤
@@ -742,7 +742,7 @@ macro
                  ∷ "\n; To prove the goal by hand:"
                  ∷ "\n; 1. Save the lines above that start with (declare or (assert as problem.smt2."
                  ∷ "\n; 2. Prove it with Vampire and translate the proof to Agda with isinglass:"
-                 ∷ "\n;      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda_term"
+                 ∷ "\n;      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda"
                  ∷ "\n; 3. Above this definition, add one of any name with the output of 2 indented as its body:"
                  ∷ ("\n;      proof : " S.++ proof-type p)
                  ∷ ("\n;      proof " S.++ S.unwords (L.map proj₁ (proof-binders p)) S.++ " =")

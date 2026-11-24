@@ -9,7 +9,7 @@
 --    and the steps: save the lines that start with (declare or (assert as
 --    problem.smt2, run
 --
---      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda_term
+--      vampire --input_syntax smtlib2 -p tptp problem.smt2 | ising --optimise vampire agda
 --
 --    and paste the output, indented, under the two lines that the message
 --    gives for a definition (here renamed from proof to ze-uniq-proof),

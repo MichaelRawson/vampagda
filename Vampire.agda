@@ -5,16 +5,16 @@
 --   lemma = by-vampire (neutl ∷ negl ∷ assoc ∷ [])
 --
 -- The problem (see Problem) goes to Vampire, and its proof to isinglass,
--- whose agda_term back end prints the body of the proof: an expression
--- over the opaque names of the problem.  The macro checks the type of the
--- proofs, checks the body in the context of its binders, declares the
--- proof and fills the hole as apply-proof does.
+-- whose agda back end prints the body of the proof: an expression over the
+-- opaque names of the problem.  The macro checks the type of the proofs,
+-- checks the proof (the body under λs for those names), declares it and
+-- fills the hole as apply-proof does.
 --
 -- To keep a proof instead of finding it again at every check,
 --
 --   lemma = print-vampire-proof "ze-uniq" (neutl ∷ negl ∷ assoc ∷ [])
 --
--- writes it, in isinglass's module form, to a module of its own, and fails
+-- writes it to a module of its own, and fails
 -- with the text to replace the call by: the proof applied to the terms of
 -- the problem, with a local import of that module.  Then the lemma needs
 -- neither the provers nor --allow-exec.  apply-vampire-proof does the
@@ -148,7 +148,7 @@ rejected body = typeError (L.map strErr
 run-vampire : Config → Hints → Term → TC ⊤
 run-vampire cfg hints hole = do
   p ← hole-problem hints hole
-  body ← prove cfg true "agda_term" (print-prog (P.Problem.smt p))
+  body ← prove cfg true "agda" (print-prog (P.Problem.smt p))
   f ← freshName "vampire-proof"
   let bs = L.map proj₁ (proof-binders p)
   let closed = if L.null bs then body else "λ " S.++ S.unwords bs S.++ " →\n" S.++ body
@@ -201,7 +201,8 @@ goal-binders : P.Problem → List String × List String
 goal-binders p = let bs = P.Problem.goal p in
   L.map proj₁ bs , L.map proj₁ (P.of-kind sorted bs L.++ P.of-kind premise bs)
 
--- the proof module: the proof of the problem, in isinglass's module form
+-- the proof module: the proof of the problem, with the letp of its body
+-- defined there, so that the module needs nothing of this repository
 proof-module : String → P.Problem → String → String
 proof-module m p body = let bs = proof-binders p in S.concat
   ( "module " ∷ m ∷ " where\n\n"
@@ -210,6 +211,8 @@ proof-module m p body = let bs = proof-binders p in S.concat
   ∷ "open import Data.Empty using (⊥-elim)\n"
   ∷ "open import Data.Sum.Base using ([_,_]′)\n"
   ∷ "open import Relation.Binary.PropositionalEquality.Core using (sym; trans; cong; subst)\n\n"
+  ∷ "letp : {A B : Set} → A → (A → B) → B\n"
+  ∷ "letp a k = k a\n\n"
   ∷ "proof : " ∷ proof-type p ∷ "\n"
   ∷ "proof " ∷ S.unwords (L.map proj₁ bs) ∷ " = " ∷ body ∷ [])
 

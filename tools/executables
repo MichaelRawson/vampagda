@@ -15,7 +15,8 @@
 -- Vampire (a recent build, e.g. master)
 /usr/local/bin/vampire
 
--- isinglass (with the agda_term back end): the ising script in its checkout
+-- isinglass (with --complete and the term form of its agda back end): the
+-- ising script in its checkout
 ~/src/isinglass/ising
 
 -- mkdir and tee, with which print-vampire-proof and apply-vampire-proof
