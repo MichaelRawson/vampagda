@@ -1,7 +1,6 @@
 *.agdai
 *.p
 *.smt2
-
 *.aux
 *.bbl
 *.blg
