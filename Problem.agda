@@ -203,7 +203,13 @@ split-app d h as = do
     keep (true ∷ ps) (x ∷ as) = x ∷ keep ps as
     keep _ _ = []
 
--- argument sorts and result sort of a symbol, from the type of its key
+-- the result of a predicate, in place of a sort: Set, its type in Agda
+-- (Bool in SMT)
+prop : Term
+prop = agda-sort (Sort.lit 0)
+
+-- argument sorts and result sort of a symbol, from the type of its key; a
+-- predicate, into Set, has the result prop
 signature : Term → TC (List Term × Term)
 signature k = inferType k >>= normalise >>= go 0
   where
@@ -214,7 +220,8 @@ signature k = inferType k >>= normalise >>= go 0
         a ← closed n a
         as , r ← go (suc n) b
         return (a ∷ as , r)
-    go n r = if higher r
+    go n r = if does (r T.≟ prop) then return ([] , prop)
+      else if higher r
       then typeError (strErr "not first-order: " ∷ termErr k ∷ [])
       else ([] ,_) <$> closed n r
 
@@ -266,6 +273,13 @@ read-args bs _ _ = return []
 read-eq : List String → Type → Term → Term → TC KExp
 read-eq bs A x y = keq <$> closed-sort (L.length bs) A <*> read-term bs x <*> read-term bs y
 
+-- An atom: a symbol applied to at least one argument of it, a predicate
+-- (P x, x ≡ y aside) rather than a sort (List A, whose argument is a type)
+atom? : ℕ → Type → TC Bool
+atom? d t@(def _ as) = catchTC ((λ (_ , fl) → any (λ b → b) fl) <$> split-app d t as) (return false)
+atom? d t@(var _ as) = catchTC ((λ (_ , fl) → any (λ b → b) fl) <$> split-app d t as) (return false)
+atom? _ _ = return false
+
 -- A binder of a formula is either a variable of some sort or a premise
 data Kind : Set where
   sorted premise : Kind
@@ -294,31 +308,46 @@ vars premises : Formula → List Binder
 vars = of-kind sorted ∘ Formula′.binders
 premises = of-kind premise ∘ Formula′.binders
 
--- The binders of ∀ xs → premises → x ≡ y, in order: variables get names
--- from `vname`, premises from `pname`
-formula-binders : (vname pname : ℕ → String) → Type → List (String × Kind)
-formula-binders vname pname = go 0 0
+-- The binders of ∀ xs → premises → conclusion, in order: variables get
+-- names from `vname`, premises from `pname`.  A premise is an equation,
+-- or an atom whose binder does not occur later (if it does, the atom is a
+-- dependent sort, which closed-sort rejects).
+formula-binders : (vname pname : ℕ → String) → Type → TC (List (String × Kind))
+formula-binders vname pname = go 0 0 0
   where
-    go : ℕ → ℕ → Type → List (String × Kind)
-    go v p (pi (arg _ (≡-type _ _ _)) (abs _ b)) = (pname p , premise) ∷ go v (suc p) b
-    go v p (pi _ (abs _ b)) = (vname v , sorted) ∷ go (suc v) p b
-    go _ _ _ = []
+    go : ℕ → ℕ → ℕ → Type → TC (List (String × Kind))
+    go d v p (pi (arg _ (≡-type _ _ _)) (abs _ b)) = ((pname p , premise) ∷_) <$> go (suc d) v (suc p) b
+    go d v p (pi (arg _ a) (abs _ b)) = do
+      at ← atom? d a
+      if at 𝔹.∧ 𝔹.not (0 ∈FV b)
+        then ((pname p , premise) ∷_) <$> go (suc d) v (suc p) b
+        else ((vname v , sorted) ∷_) <$> go (suc d) (suc v) p b
+    go _ _ _ _ = return []
 
+-- ∀ xs → premises → conclusion, where premises and the conclusion are
+-- equations or atoms
 read-formula : (vname pname : ℕ → String) → Type → TC KFormula
-read-formula vname pname ty = go [] (L.map proj₁ (formula-binders vname pname ty)) ty
+read-formula vname pname ty = formula-binders vname pname ty >>= λ ns → go [] ns ty
   where
-    -- under the binders bs, with the names ns of the ones to come
-    go : List String → List String → Type → TC KFormula
-    go bs _ (≡-type A x y) = (λ e → record { binders = [] ; conclusion = e }) <$> read-eq bs A x y
-    go bs (n ∷ ns) (pi (arg _ (≡-type A x y)) (abs _ b)) = do
-      e ← read-eq bs A x y
+    -- an equation or an atom, under the binders bs
+    proposition : List String → Type → TC KExp
+    proposition bs (≡-type A x y) = read-eq bs A x y
+    proposition bs t = atom? (L.length bs) t >>= λ where
+      true → read-term bs t
+      false → typeError (strErr "expected an equation or an atom, found " ∷ termErr t ∷ [])
+
+    -- under the binders bs, with the names and kinds ns of the ones to come
+    go : List String → List (String × Kind) → Type → TC KFormula
+    go bs ((n , premise) ∷ ns) (pi (arg _ a) (abs _ b)) = do
+      e ← proposition bs a
       f ← go (n ∷ bs) ns b
       return (record f { binders = (n , premise , e) ∷ Formula′.binders f })
-    go bs (n ∷ ns) (pi (arg _ a) (abs _ b)) = do
+    go bs ((n , sorted) ∷ ns) (pi (arg _ a) (abs _ b)) = do
       s ← closed-sort (L.length bs) a
       f ← go (n ∷ bs) ns b
       return (record f { binders = (n , sorted , ksort s) ∷ Formula′.binders f })
-    go _ _ t = typeError (strErr "expected ∀ xs → premises → x ≡ y, found " ∷ termErr t ∷ [])
+    go bs [] t = (λ e → record { binders = [] ; conclusion = e }) <$> proposition bs t
+    go _ _ t = typeError (strErr "expected ∀ xs → premises → conclusion, found " ∷ termErr t ∷ [])
 
 -- The sorts and functions of formulas, added to (ss , fs) in the order of
 -- occurrence
@@ -365,9 +394,13 @@ hint-premise i = "zp" S.++ show i
 goal-var i = "zk" S.++ show i
 goal-premise i = "zh" S.++ show i
 
--- Premises p₁ … pₙ and the conclusion e give (or (not p₁) … (or (not pₙ) e))
+-- Premises p₁ … pₙ and the conclusion e give (or (not p₁) … (not pₙ) e):
+-- one clause, which Vampire need not flatten (a step between formulas,
+-- which isinglass leaves as a hole)
 implication : Formula → Exp
-implication f = L.foldr (λ (_ , p) e → call "or" (call "not" (p ∷ []) ∷ e ∷ [])) (Formula′.conclusion f) (premises f)
+implication f with premises f
+... | [] = Formula′.conclusion f
+... | ps = call "or" (L.map (λ (_ , p) → call "not" (p ∷ [])) ps L.++ [ Formula′.conclusion f ])
 
 
 ------------------------------------------------------------------------
@@ -380,17 +413,23 @@ implication f = L.foldr (λ (_ , p) e → call "or" (call "not" (p ∷ []) ∷ e
 -- Printing is safe here: the names are ours, not Agda's.
 
 agda-exps : List Exp → List String
+-- the parts of an implication, (or (not p₁) … e)
+agda-arrows : List Exp → List String
 
 agda-exp : Exp → String
 agda-exp (var x) = x
 agda-exp (const x) = x
 agda-exp (call "=" (a ∷ b ∷ [])) = agda-exp a S.++ " ≡ " S.++ agda-exp b
-agda-exp (call "or" (call "not" (p ∷ []) ∷ q ∷ [])) = "(" S.++ agda-exp p S.++ " → " S.++ agda-exp q S.++ ")"
+agda-exp (call "or" es) = "(" S.++ S.intersperse " → " (agda-arrows es) S.++ ")"
 agda-exp (call f []) = f
 agda-exp (call f es) = "(" S.++ S.unwords (f ∷ agda-exps es) S.++ ")"
 
 agda-exps [] = []
 agda-exps (e ∷ es) = agda-exp e ∷ agda-exps es
+
+agda-arrows [] = []
+agda-arrows (call "not" (p ∷ []) ∷ es) = agda-exp p ∷ agda-arrows es
+agda-arrows (e ∷ es) = agda-exp e ∷ agda-arrows es
 
 agda-forall : List Binder → Exp → String
 agda-forall [] e = agda-exp e
@@ -602,10 +641,14 @@ close done c@(closure chs dts ss fs sigs) = do
     sigs′ ← mapM (λ f → (f ,_) <$> signature f) (L.filterᵇ (_∈ fs) new)
     found ← mapM (λ s → (s ,_) <$> constructors-of s) new
     let dts′ = L.concatMap (λ where (s , just cs) → [ s , cs ] ; _ → []) found
-    let ss = L.foldl (λ ss (_ , as , r) → L.foldl (λ ss a → add a ss) (add r ss) as) ss
+    let ss = L.foldl (λ ss (_ , as , r) → L.foldl (λ ss a → add a ss) (add-sort r ss) as) ss
                      (sigs′ L.++ L.concatMap proj₂ dts′)
     close (done L.++ new) (closure (chs L.++ chs′) (dts L.++ dts′) ss fs′ (sigs L.++ sigs′))
   where
+    -- the result of a predicate is no sort
+    add-sort : Term → List Term → List Term
+    add-sort r ss = if does (r T.≟ prop) then ss else add r ss
+
     read-clause : Term × Type → TC (List (Term × KFormula))
     read-clause (pf , ty) =
       catchTC ((λ f → [ pf , f ]) <$> read-formula hint-var hint-premise ty) (return [])
@@ -635,7 +678,7 @@ symbols goal hs = do
                  ; functions = L.filterᵇ (λ (f , _) → 𝔹.not (f ∈ constructors)) sigs })
 
 -- A function symbol, named: its key, name, and the names of its argument
--- and result sorts
+-- and result sorts; the result of a predicate is named Set
 Symbol = Term × String × List String × String
 
 -- The symbols, named.  Sorts are named zsN, functions zfN, in the order of
@@ -664,7 +707,7 @@ naming sy = do
     named tb (k , as , r) = do
       n ← sym-of tb k
       as ← mapM (sym-of tb) as
-      r ← sym-of tb r
+      r ← if does (r T.≟ prop) then return "Set" else sym-of tb r
       return (k , n , as , r)
 
 -- The keys, with their names and types, in the order of the binders of
@@ -706,9 +749,10 @@ problem goal hs = do
     selectors : Symbol → Smt.Arg
     selectors (_ , n , as , _) = n , L.zipWith (λ i a → n S.++ "-sel" S.++ show i , const a) (L.upTo (L.length as)) as
 
+    -- a predicate, of result Set, is a function into Bool
     dec-symbol : Symbol → Smt
-    dec-symbol (_ , n , [] , r) = dec-const n (const r)
-    dec-symbol (_ , n , as , r) = dec-fun n (L.map const as) (const r)
+    dec-symbol (_ , n , as , r) = let r′ = if does (r S.≟ "Set") then "Bool" else r in
+      if L.null as then dec-const n (const r′) else dec-fun n (L.map const as) (const r′)
 
 -- the variables of kind k among the binders bs of the goal, under bs
 locals : Kind → List (String × Kind) → List Term
@@ -790,8 +834,8 @@ macro
     goal ← inferType hole >>= normalise
     hs ← hint-terms hints
     nm ← symbols goal hs >>= naming
-    fill-with (L.map proj₁ (keys-of nm (L.map (λ _ → "") (Named.hints nm))))
-              (formula-binders goal-var goal-premise goal) pf hole
+    bs ← formula-binders goal-var goal-premise goal
+    fill-with (L.map proj₁ (keys-of nm (L.map (λ _ → "") (Named.hints nm)))) bs pf hole
 
 module Test where
 
@@ -938,5 +982,32 @@ module Test where
           ∷ "(assert (! (forall ((zb0 zs0)) (= (zf0 zb0) (zf1 (zf2 zb0)))) :named za0))"
           ∷ "(declare-const zk0 zs0)"
           ∷ "(assert-not (! (= (zf1 (zf2 zk0)) (zf0 zk0)) :named zg0))"
+          ∷ [] )
+    _ = refl
+
+  -- a predicate (into Set) is a function into Bool; as a premise its
+  -- binder is a hypothesis, and it may be the conclusion
+  module Predicates where
+    postulate
+      V : Set
+      one : V
+      _*_ : V → V → V
+      inv : V → V
+      NonZero : V → Set
+      *-linv : ∀ v → NonZero v → inv v * v ≡ one
+      nz-* : ∀ v w → NonZero v → NonZero w → NonZero (v * w)
+
+    _ : smt-problem (∀ x → NonZero x → NonZero (x * x)) (*-linv ∷ nz-* ∷ [])
+        ≡ S.intersperse "\n"
+          ( "(declare-sort zs0 0)"
+          ∷ "(declare-fun zf0 (zs0) Bool)"
+          ∷ "(declare-fun zf1 (zs0 zs0) zs0)"
+          ∷ "(declare-fun zf2 (zs0) zs0)"
+          ∷ "(declare-const zf3 zs0)"
+          ∷ "(assert (! (forall ((zb0 zs0)) (or (not (zf0 zb0)) (= (zf1 (zf2 zb0) zb0) zf3))) :named za0))"
+          ∷ "(assert (! (forall ((zb0 zs0) (zb1 zs0)) (or (not (zf0 zb0)) (not (zf0 zb1)) (zf0 (zf1 zb0 zb1)))) :named za1))"
+          ∷ "(declare-const zk0 zs0)"
+          ∷ "(assert (! (zf0 zk0) :named zh0))"
+          ∷ "(assert-not (! (zf0 (zf1 zk0 zk0)) :named zg0))"
           ∷ [] )
     _ = refl

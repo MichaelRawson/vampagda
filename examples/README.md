@@ -19,6 +19,17 @@ see `../tools/executables`).
   steps are translated by lemmas made with the problem.  It needs a recent
   Vampire (5.1.1, master of November 2026): with an older one, isinglass
   cannot translate the proof.
+- `Predicates.agda`: an atom `P t₁ … tₙ`, of a predicate `P` into `Set`,
+  as a hypothesis or the conclusion of a hint or of the goal: a law of
+  inverses that holds only for what is not zero, guarded by `NonZero`.
+  Vampire gets the predicate as a function into `Bool`.
+- `Softmax.agda`: the derivative of softmax, as automatic differentiation
+  computes it, sums to zero.  Vectors are a record (`VEC`) of operations,
+  with combinators that sum a vector into each element, and laws, division
+  guarded by `NonZero` (unguarded, the laws are inconsistent); Vampire
+  proves the theorem in every model, in casc mode.  Vectors of reals of any
+  length are a model, built over a record of axioms of the reals, with
+  some facts of fields proved by Vampire too.
 - `Complex.agda`: the running example of the paper.  The complex numbers
   are a record of operations, roots of unity and laws, built over a record
   of axioms of the reals; Vampire proves the laws, in casc mode, with laws

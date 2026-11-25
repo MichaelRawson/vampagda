@@ -20,4 +20,6 @@ import Manual
 import ManualRecord
 import Modules
 import Phantom
+import Predicates
+import Softmax
 import WithLists
