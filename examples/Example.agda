@@ -27,3 +27,17 @@ inv-unique = by-vampire (neutl ∷ negl ∷ assoc ∷ [])
 -- negation is an involution
 neg-neg : ∀ x → - (- x) ≡ x
 neg-neg = by-vampire (neutl ∷ negl ∷ assoc ∷ [])
+
+-- a group in which every element is its own inverse is commutative
+module Squares where
+  postulate
+    X : Set
+    mul : X → X → X
+    eps : X
+
+    assoc′ : ∀ x y z → mul (mul x y) z ≡ mul x (mul y z)
+    idl : ∀ x → mul eps x ≡ x
+    sq : ∀ x → mul x x ≡ eps
+
+  comm : ∀ x y → mul x y ≡ mul y x
+  comm = by-vampire (assoc′ ∷ idl ∷ sq ∷ [])

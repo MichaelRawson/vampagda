@@ -1,7 +1,8 @@
 {-# OPTIONS --allow-exec #-}
 -- Symbols that are not top-level postulates: record fields, module
 -- parameters, lemmas of applied modules, local variables, and functions
--- whose arguments include types and functions.  See split-app in Problem.
+-- whose arguments include types and functions (see split-app in Problem);
+-- and hints whose types are definitions.
 module Modules where
 
 open import Relation.Binary.PropositionalEquality
@@ -86,3 +87,29 @@ module Lists (V : Set) (f g : V → V) where
 
   map-map : ∀ xs → map f (map g xs) ≡ map (f ∘ g) xs
   map-map = by-vampire (map-∘ {g = f} {f = g} ∷ [])
+
+
+------------------------------------------------------------------------
+-- 6. Hints whose types are definitions, as in Algebra.Definitions:
+--    Commutative _*_ normalises to ∀ x y → x * y ≡ y * x
+
+module AlgebraDefinitions where
+  open import Data.Nat using (ℕ)
+  import Algebra.Definitions as D
+
+  postulate
+    ℝ : Set
+    _*_ : ℝ → ℝ → ℝ
+    fromℕ : ℕ → ℝ
+
+  open D {A = ℝ} _≡_
+
+  𝟙 : ℝ
+  𝟙 = fromℕ 1
+
+  postulate
+    *-comm : Commutative _*_
+    *-idl : LeftIdentity 𝟙 _*_
+
+  *-idr : RightIdentity 𝟙 _*_
+  *-idr = by-vampire (*-comm ∷ *-idl ∷ [])

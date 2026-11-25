@@ -4,10 +4,12 @@ Each file checks with `agda File.agda` in this directory, given the setup
 in `../Vampire.agda` (Vampire and isinglass in Agda's executables file,
 see `../tools/executables`).
 
-- `Example.agda`: group lemmas over top-level postulates.
+- `Example.agda`: group lemmas over top-level postulates, and that a group
+  where every element is its own inverse is commutative.
 - `Harder.agda`: group lemmas with longer proofs, from the left axioms.
 - `Modules.agda`: symbols and hints that are module parameters, record
-  fields, lemmas of applied modules, local variables, and `map f`.
+  fields, lemmas of applied modules, local variables, and `map f`; and
+  hints whose types are definitions (`Commutative _*_`, from `Algebra`).
 - `Phantom.agda`: a module parameter that only becomes part of a symbol.
 - `WithLists.agda`: `Data.List` in scope next to the hints.
 - `CustomConfig.agda`: `by-vampire-with` a longer time limit, and without
@@ -30,6 +32,15 @@ see `../tools/executables`).
   proves the theorem in every model, in casc mode.  Vectors of reals of any
   length are a model, built over a record of axioms of the reals, with
   some facts of fields proved by Vampire too.
+- `Combinators.agda`: the arithmetic combinators are complete; Vampire
+  derives `K`, `C` and `S` from them.  A theorem is an atom of a predicate, `Tm a`, so a
+  proof is a combinator term, and normalising it (`C-c C-n`) shows the term
+  that Vampire found, through `DISPLAY` forms that hide its types.
+- `Pretty.agda`: reading a proof of `by-vampire`, by normalising it:
+  rewrite rules on proofs of `_≡_` (`sym (sym p) ≡ p` and the like) make
+  it one chain of steps, and `DISPLAY` prints `trans` as `_⊡_`; for
+  lemmas of `Example`, among them that a group where every element is its
+  own inverse is commutative.
 - `Complex.agda`: the running example of the paper.  The complex numbers
   are a record of operations, roots of unity and laws, built over a record
   of axioms of the reals; Vampire proves the laws, in casc mode, with laws
@@ -68,9 +79,9 @@ These fail on purpose, with the error in their `-- expect-error:` line:
   without holes.
 
 `All.agda` imports `../Problem.agda` and every example expected to check
-but `Complex.agda` (slow), so `agda All.agda` checks them in one go; an
-example whose interface is up to date is not checked again, nor its macros
-run.
+but `Complex.agda` (slow) and `Pretty.agda` (with `--rewriting`), so
+`agda All.agda` checks them in one go; an example whose interface is up to
+date is not checked again, nor its macros run.
 `../tools/test.sh` checks all of these and `../Problem.agda` from scratch,
 the failing ones too, and notes the examples expected to check that
 `All.agda` leaves out; `../tools/test.sh --no-provers` only those without
