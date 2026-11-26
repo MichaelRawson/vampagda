@@ -139,6 +139,9 @@ explains how. If `AGDA_DIR` is read-only, as it is with Agda from Nix,
   and `apply-proof`, for proofs found by running the provers by hand.
 - `Smt.agda`: the syntax of SMT-LIB.
 - `examples/`: the examples, described in `examples/README.md`.
-- `tools/test.sh`: checks all the examples, including those that are
-  expected to fail.
+- `tests/`: golden tests of the SMT-LIB that `Smt.agda` and `Problem.agda`
+  print, corner cases of the translation, and the errors for goals outside
+  the fragment, described in `tests/README.md`.
+- `tools/test.sh`: checks the tests and all the examples, including those
+  that are expected to fail.
 - `papers/`: the ITP 2026 paper.

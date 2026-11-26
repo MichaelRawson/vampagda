@@ -7,11 +7,6 @@ see `../tools/executables`).
 - `Example.agda`: group lemmas over top-level postulates, and that a group
   where every element is its own inverse is commutative.
 - `Harder.agda`: group lemmas with longer proofs, from the left axioms.
-- `Modules.agda`: symbols and hints that are module parameters, record
-  fields, lemmas of applied modules, local variables, and `map f`; and
-  hints whose types are definitions (`Commutative _*_`, from `Algebra`).
-- `Phantom.agda`: a module parameter that only becomes part of a symbol.
-- `WithLists.agda`: `Data.List` in scope next to the hints.
 - `CustomConfig.agda`: `by-vampire-with` a longer time limit, and without
   isinglass's optimisations.
 - `Clauses.agda`: the clauses of the functions in a problem (`_+_`, `_*_`)
@@ -33,9 +28,10 @@ see `../tools/executables`).
   length are a model, built over a record of axioms of the reals, with
   some facts of fields proved by Vampire too.
 - `Combinators.agda`: the arithmetic combinators are complete; Vampire
-  derives `K`, `C` and `S` from them.  A theorem is an atom of a predicate, `Tm a`, so a
-  proof is a combinator term, and normalising it (`C-c C-n`) shows the term
-  that Vampire found, through `DISPLAY` forms that hide its types.
+  derives `K`, `C` and `S` from them.  A theorem is an atom of a
+  predicate, `Tm a`, so a proof is a combinator term, and normalising it
+  (`C-c C-n`) shows the term that Vampire found, through `DISPLAY` forms
+  that hide its types.
 - `Pretty.agda`: reading a proof of `by-vampire`, by normalising it:
   rewrite rules on proofs of `_≡_` (`sym (sym p) ≡ p` and the like) make
   it one chain of steps, and `DISPLAY` prints `trans` as `_⊡_`; for
@@ -64,25 +60,18 @@ Agda cannot read back the printed terms.
 
 The manual path, with `vampire-problem` and `apply-proof` from
 `../Problem.agda`: the provers are run by hand and their proof is pasted,
-so these need neither `--allow-exec` nor the executables file.
+so it needs neither `--allow-exec` nor the executables file.
 
 - `Manual.agda`: the steps, for a lemma over top-level postulates.
-- `ManualRecord.agda`: a hole inside a clause, with record fields, local
-  variables and a local hypothesis.
 
-These fail on purpose, with the error in their `-- expect-error:` line:
+Corner cases of the translation, and the errors outside the fragment, are
+in `../tests/`.
 
-- `Fail.agda`: a non-theorem; Vampire finds no proof.
-- `FailDep.agda`: a dependent sort (`Vec V n`), rejected before Vampire runs.
-- `FailHoles.agda`: a step that isinglass cannot translate (a case split on
-  ℕ, by Vampire's exhaustiveness axiom); `by-vampire` asks it for a proof
-  without holes.
-
-`All.agda` imports `../Problem.agda` and every example expected to check
-but `Complex.agda` (slow) and `Pretty.agda` (with `--rewriting`), so
-`agda All.agda` checks them in one go; an example whose interface is up to
-date is not checked again, nor its macros run.
-`../tools/test.sh` checks all of these and `../Problem.agda` from scratch,
-the failing ones too, and notes the examples expected to check that
+`All.agda` imports every example expected to check but `Complex.agda`
+(slow) and `Pretty.agda` (with `--rewriting`), so `agda All.agda` checks
+them in one go; an example whose interface is up to date is not checked
+again, nor its macros run.
+`../tools/test.sh` checks all of these and the tests in `../tests/` from
+scratch, `Printed.agda` too, and notes the examples expected to check that
 `All.agda` leaves out; `../tools/test.sh --no-provers` only those without
 `--allow-exec`.

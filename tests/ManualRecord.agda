@@ -1,7 +1,7 @@
--- The manual path (see Manual) for a hole inside a clause, in a module
--- that opens a record: x and y are bound by the clause, so they are
--- constants of the problem (zf3, zf4), and the hypothesis e is a hint
--- (za0) like the record's fields.  The pasted proof can sit inside the
+-- The manual path (see ../examples/Manual.agda) for a hole inside a
+-- clause, in a module that opens a record: x and y are bound by the
+-- clause, so they are constants of the problem (zf3, zf4), and the
+-- hypothesis e is a hint (za0) like the record's fields.  The pasted proof can sit inside the
 -- module, or anywhere else: its type mentions only the opaque names.
 module ManualRecord where
 

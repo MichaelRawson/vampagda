@@ -1,6 +1,6 @@
 #!/bin/sh
-# Check Problem (its golden tests) and every file in examples/, from
-# scratch: a file passes if Agda accepts it or, for a file with a line
+# Check every file in tests/ (golden tests of Smt and Problem) and in
+# examples/, from scratch: a file passes if Agda accepts it or, for a file with a line
 #
 #   -- expect-error: TEXT
 #
@@ -52,7 +52,7 @@ check() {
   fi
 }
 
-check Problem.agda
+for f in tests/*.agda; do check "$f"; done
 for f in examples/*.agda; do check "$f"; done
 
 # examples/All.agda imports the examples that are expected to check, but
