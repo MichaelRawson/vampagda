@@ -1,0 +1,104 @@
+\subsection{Back in Agda}
+\label{sec:back-in-agda}
+It remains to close the loop inside Agda.
+\AM{by-vampire} runs \vampire on the problem of \cref{sec:agda-to-vampire}
+with Agda's \texttt{execTC}, which runs the programs listed in Agda's
+executables file when the option \texttt{-{}-allow-exec} is set.
+\vampire's TSTP proof goes to \textsc{Isinglass}, whose Agda back end prints
+the proof as an Agda term over the opaque names of the problem.
+For \AF{ze-uniq}, it reads as follows, abbreviated and with readable names:
+\begin{Verbatim}[fontsize=\small,commandchars=\\\{\}]
+(λ \{R : Set\}
+   (f3 : ∀ x0 x1 x2 → ((x0 + x1) + x2 ≡ x0 + (x1 + x2) → R) → R)
+   (f4 : (u + v ≡ v → R) → R)
+   (f2 : ∀ x0 → ((- x0) + x0 ≡ ze → R) → R)
+   (f1 : ∀ x0 → (ze + x0 ≡ x0 → R) → R)
+   (f6 : u ≡ ze → R) →
+ letp \{∀ x0 → (ze ≡ (- x0) + x0 → R) → R\}
+      (λ x0 x1 → f2 x0 (λ x2 → x1 (sym x2))) λ f9 →
+ \textrm{\ldots}
+ letp \{R\} (f10 u v (- v) (λ x0 → f4 (λ x1 → \textrm{\ldots}))) λ f93 →
+ f93)
+   (λ x0 x1 x2 h → h (assoc x0 x1 x2)) (λ h → h e)
+   (λ x0 h → h (negl x0)) (λ x0 h → h (neutl x0)) (λ g → g)
+\end{Verbatim}
+This is the reading of \cref{sec:proof-transform} made concrete, with $R$
+as the implicit argument \texttt{R}: the input clauses are the
+$\lambda$-bound \texttt{f1}, \ldots, each of the form
+$\mathord{\sim} L_1 \to \ldots \to \mathord{\sim} L_n \to R$; each step of
+\vampire's proof is a binding named after its clause; and the empty clause
+\texttt{f93} proves \texttt{R}.
+The final arguments build the input clauses from the hints and the
+hypotheses of the goal, each of which proves its literal: the hypothesis
+\texttt{e} becomes \texttt{λ h → h e}.
+For the negated goal, \textsc{Isinglass} gives the negative literal the
+simpler hypothesis \texttt{u ≡ ze} rather than
+$\mathord{\sim}\mathord{\sim}(\texttt{u ≡ ze})$, so \texttt{f6} has type
+\texttt{u ≡ ze → R}, proved by \texttt{λ g → g} once \texttt{R} is
+instantiated to the goal.
+Steps are bound by $\AF{letp}~a~k = k~a$ rather than by \AK{let}, which
+Agda would substitute into every use: with \AF{letp}, each step is checked
+once and the proof stays as large as \vampire's.
+
+With \texttt{checkFromStringTC}, the macro then checks the type of the
+proof (\cref{sec:agda-to-vampire}) in the empty context, and the proof,
+wrapped in $\lambda$s for the opaque names, against it.
+Checking a closed term matters for performance: for a proof of 36\,KB,
+checking the body in a context extended with the opaque names took 10\,s
+and 3.5\,GB of memory instead of 1\,s and 0.1\,GB.
+The proof is declared as a fresh definition, and the hole is filled with
+this definition applied to the keys and to the variables and hypotheses of
+the goal.
+
+\paragraph*{Failures}
+The round trip can fail in three ways, each with its own error message.
+\vampire may find no proof within its time limit.
+\textsc{Isinglass} may meet a step that it cannot translate
+(\cref{sec:edge-cases}); \AM{by-vampire} asks it for a complete proof, so
+it fails rather than leave a hole, which a definition made by a macro
+cannot have.
+Agda may reject the proof; this should not happen, and the error is then
+best seen by doing the round trip by hand, as described below.
+
+\paragraph*{Keeping proofs}
+\AM{by-vampire} runs the provers, and checks a fresh proof, every time the
+file is checked.  This is convenient while developing, but a finished
+development should neither depend on \vampire, \textsc{Isinglass} and
+\texttt{-{}-allow-exec} nor pay their cost at every check.  We therefore
+designed a way to keep proofs in which almost everything is automatic.
+Replacing \AM{by-vampire} with \AM{print-vampire-proof}~\AS{"ze-uniq"},
+with the same hints, runs the provers once, writes the proof to a module of
+its own, named after the current module and the label, and fails, on
+purpose, with the text that replaces the call: the proof applied to the
+keys, as Agda prints them.  For \AF{ze-uniq} in a file
+\texttt{Groups.agda}, this text is
+\begin{Verbatim}[fontsize=\small]
+λ zk0 zk1 zh0 → M.proof (Grp.V G) (Grp._+_ G) (Grp.- G) (Grp.ze G)
+                        (Grp.neutl G) (Grp.negl G) (Grp.assoc G) zk0 zk1 zh0
+  where import VampireProofs.Groups.ze-uniq as M
+\end{Verbatim}
+Pasting this text is the only step left to the user, as the reflection API
+allows no more: a macro can only fill its hole, not edit the file being
+checked, and it cannot even find out which file that is (the module path
+is reconstructed from the name of the current module).  From then on, the
+lemma checks without the provers and without \texttt{-{}-allow-exec}, and
+the proof module depends only on the standard library, not on our macros.
+Unlike \AM{by-vampire}, \AM{print-vampire-proof} also accepts proofs with
+steps that \textsc{Isinglass} could not translate, leaving holes for the
+user to fill.
+
+The same proofs can also be obtained with no automation at all, without
+\texttt{-{}-allow-exec} or the executables file: written in place of
+\AM{by-vampire}, \AM{vampire-problem} fails with the problem, the table of
+keys and the commands that run \vampire and \textsc{Isinglass} by hand;
+their output, pasted as a definition, is applied to the keys by
+\AM{apply-proof} (see the Manual example in the supplementary material).
+
+\paragraph*{Configuration}
+\AM{by-vampire} and \AM{print-vampire-proof} have variants,
+\AM{by-vampire-with} and \AM{print-vampire-proof-with}, that take a
+configuration: a record giving the programs to run, \vampire's options,
+whether \textsc{Isinglass} simplifies its proofs, and where kept proofs are
+written.  By default, \vampire runs its default strategy for five seconds;
+for harder goals, a configuration can run the CASC portfolio of
+\cref{sec:invoking} on all cores, with a longer time limit.

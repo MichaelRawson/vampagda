@@ -1,11 +1,7 @@
 \section{Discussion and Future Work}
 \label{sec:discussion}
 While we think our prototype shows considerable promise, it is not yet a full hammer-style system for Agda.
-It is plainly missing a premise selector and some automation to execute a complete round-trip.
-Agda's reflection API already
-exposes facilities such as \texttt{execTC} for running external commands and
-\texttt{checkFromStringTC} for parsing results, so full automation of these
-steps is feasible within the existing framework.
+The round trip is automatic (\cref{sec:back-in-agda}), but the user still chooses the hints: it is plainly missing a premise selector, which would pick the relevant lemmas among those in scope.
 Additionally, the following improvements would improve the technology further to obtain a robust, high-quality hammer.
 
 \paragraph*{Richer Input Formulae}
@@ -13,6 +9,7 @@ In full first-order logic, \vampire may well employ a truly classical step like 
 However, \emph{some} non-clausal proofs remain intuitionistically valid.
 It may be profitable to identify such a fragment and extend the mechanism presented here to also handle these proofs.
 
+\todo{AB: future work on Agda's reflection API: what would improve if it offered a local view of terms (symbols relative to the module of the hole, see \cref{sec:agda-to-vampire}), declarations from text, the current file, printing terms that read back, the error in catchTC, and holes in checkFromStringTC; see AGDA-REQUESTS.md in the repository.}
 \paragraph*{A Larger Slice of Agda}
 However, this does not preclude performing a more elaborate translation
 from rich Agda types to \vampire clauses.
@@ -32,9 +29,10 @@ with the approach taken here.
 \todo{Fit Harrop in here somehow?}
 
 \paragraph*{Readable Proofs}
-The generated proofs mirror \vampire's proofs, producing one Agda definition for each step of a \vampire proof.
+The generated proofs mirror \vampire's proofs, producing one \AF{letp} binding for each step of a \vampire proof.
 This is ideal for inspecting the result and diagnosing problems, but often very verbose.
 We already apply some simplification during generation, but further work on a ``proof prettifier'' would substantially improve usability.
+As a first step, rewrite rules on proofs of equations, such as $\mathrm{sym}~(\mathrm{sym}~p) \equiv p$, turn a normalised proof into a single chain of steps (see the Pretty example in the supplementary material).
 Normalising proofs works, but produces very large terms ---
 as expected from what is effectively cut-elimination.
 Our aim is a sensible
