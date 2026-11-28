@@ -1,271 +1,315 @@
 \begin{code}[hide]
+{-# OPTIONS --allow-exec #-}
 --module papers.TYPES26.running-example where
 
 open import Relation.Binary.PropositionalEquality
 open import Data.Nat as ℕ using (ℕ; zero; suc)
-import Algebra.Structures as AlgebraStructures
-import Algebra.Definitions as AlgebraDefinitions
-module _ where
-\end{code}
-
-\section{\label{sec:running}Case Study}
-
-To illustrate the practicality of the proposed Agda–Vampire integration 
-we present a case study drawn from a real‑world formalisation effort.
-The problem was selected because of:
-\begin{description}
-  \item[practical relevance] --- it arose during one of our own formalisation
-    projects;
-  \item[non‑triviality] --- the built‑in proof search was unable to discharge
-    neither of the goal, and a seasoned Agda developer required roughly two days
-    to complete the proof (available in supplementary materials as
-    \texttt{ICplx.agda});
-  \item[structure amenable to automation] --- the difficulty lies primarily in
-    mechanically assembling the constituent lemmas, whereas the underlying
-    mathematical insight is comparatively straightforward.  Consequently, the
-    primary aim is not to discover novel proof structure but to automate the
-    tedious goal‑discharge phase.
-\end{description}
-When formalising Fast Fourier Transform (FFT) algorithms and proving their
-correctness, we wish to abstract away from the classical presentation that
-relies on complex numbers.  Instead we aim to generalise the algorithm to any
-commutative ring equipped with roots of unity.  As a sanity check we must
-verify that our chosen axioms behave correctly for the familiar case of complex
-numbers and their roots of unity. To this end we first introduce an axiomatic
-theory of the reals together with elementary trigonometry.  From these
-foundations we derive the conventional representation of complex numbers as
-ordered pairs of reals and define roots of unity via complex exponentiation.
-Finally we employ our system to confirm that this encoding satisfies the
-required properties.
-
-We begin by declaring the interface that captures the algebraic operations and
-their associated laws.  The interface consists of a carrier set \AF{F}
-together with addition, negation, multiplication, distinguished constants
-\AF{𝟘ᶠ} and \AF{𝟙ᶠ}, and a primitive for roots of unity, \AF{-ωᶠ}.  The latter
-denotes the primitive $n$-th root of
-unity raised to the $k$-th power.  Because roots of unity are traditionally
-defined only for $n>0$, we adopt the convention where \AF{-ωᶠ} $n$ denotes
-$(n+1)$-th root of unity.  In other words we (morally) interpret \AF{-ωᶠ} \AB{n}
-\AB{k} as $\exp ({-i2πk} / (1 + n))$ thereby avoiding the degenerate case
-$n=0$.
-\begin{code}[hide]
-module Interface where
-  postulate
-\end{code}
-\begin{mathpar}
-\codeblock{\begin{code}
-    𝔽     : Set
-    _+ᶠ_  : 𝔽 → 𝔽 → 𝔽
-    -ᶠ_   : 𝔽 → 𝔽
-    _*ᶠ_  : 𝔽 → 𝔽 → 𝔽
-    𝟘ᶠ    : 𝔽
-    𝟙ᶠ    : 𝔽
-    -ωᶠ   : (n : ℕ) → (k : ℕ) → 𝔽
-\end{code}
-\begin{code}[hide]
-  infix  8 -ᶠ_
-  infixl 7 _*ᶠ_
-  infixl 6 _+ᶠ_
-  open AlgebraDefinitions {A = 𝔽} _≡_
-  variable
-    x y z : ℕ
-  infixl 6 _+ⁿ_
-  infixl 7 _*ⁿ_
-  _+ⁿ_ = ℕ._+_
-  _*ⁿ_ = ℕ._*_
-  postulate
-\end{code}
-}
-\and
-\codeblock{\begin{code}
-    +ᶠ-assoc    : Associative _+ᶠ_
-    +ᶠ-comm     : Commutative _+ᶠ_
-    +ᶠ-idl      : LeftIdentity 𝟘ᶠ _+ᶠ_
-    +ᶠ-inv      : LeftInverse 𝟘ᶠ -ᶠ_ _+ᶠ_
-    *ᶠ-assoc    : Associative _*ᶠ_
-    *ᶠ-comm     : Commutative _*ᶠ_
-    *ᶠ-idl      : LeftIdentity 𝟙ᶠ _*ᶠ_
-    *ᶠ-+ᶠ-dist  : _*ᶠ_ DistributesOverˡ _+ᶠ_
-\end{code}
-}
-\end{mathpar}
-The right-hand side records the algebraic laws required for \AF{𝔽} to
-constitute a commutative ring.  These names used in types are defined
-in Agda's standard library and expand to the expected formulations.
-For instance \AF{Commutative} \AF{\_+ᶠ\_} expands to: ∀ \AB{x} \AB{y} →
-\AB{x} \AF{+ᶠ} \AB{y} \AF{≡} \AB{y} \AF{+ᶠ} \AB{x}.
-We now postulate the properties of \AF{-ωᶠ} that stem from the algebra
-of exponents.  Interpreting $z = e^{-2\pi}$, the intended equalities are:
-$$
-  z^{0/x} = 1\qquad
-  z^{yx/x} = 1\qquad
-  z^{xz/xy} = z^{z/y}\qquad
-  z^{(y + z)/x} = z^{y/x}z^{z/x}
-$$
-Because of our encoding, these statements must be expressed in a slightly more
-involved form, which we capture in the following Agda types. These lemmas
-constitute the logical backbone of the subsequent development.
-\begin{code}
-    ω-x-0    :  -ωᶠ x 0 ≡ 𝟙ᶠ                      
-    ω-x-yx   :  -ωᶠ x ((1 +ⁿ x) *ⁿ y) ≡ 𝟙ᶠ     
-    ω-xy-xz  :  -ωᶠ (x +ⁿ y +ⁿ (x *ⁿ y)) ((1 +ⁿ x) *ⁿ z) ≡ -ωᶠ y z
-    ω-x-y+z  :  -ωᶠ x (y +ⁿ z) ≡ -ωᶠ x y *ᶠ -ωᶠ x z
-\end{code}
-Next, on the left we introduce an axiomatic theory of the real numbers.  The signature
-includes the usual arithmetic operations, a primitive embedding of natural
-numbers \AF{ι}, a unary minus, an multiplicative ``inverse'' operation \AF{inv}
-which should be thought of as $\AF{inv}\ x = 1/(1 + x)$, and the elementary
-trigonometric functions \AF{sin} and \AF{cos}.  In the middle we we define derived
-operations: binary subtraction through unary minus, ``division'' through \AF{inv}
-and the notions of zero and one through \AF{ι}.  After that we define properties of
-injection \AF{ι}. On the right we require reals to be a commutative ring.
-\begin{code}[hide]
-postulate
-\end{code}
-\begin{mathpar}
-\codeblock{\begin{code}
-  ℝ      : Set
-  π      : ℝ
-  _+_    : ℝ → ℝ → ℝ
-  _*_    : ℝ → ℝ → ℝ
-  ι      : ℕ → ℝ
-  -_     : ℝ → ℝ
-  inv    : ℕ → ℝ
-  sin    : ℝ → ℝ
-  cos    : ℝ → ℝ
-\end{code}
-\begin{code}[hide]
-infixl 6 _-_
-infixl 6 _+_
-infixl 6 -_
-infixl 10 _*_
-infixl 10 _/_
-open AlgebraDefinitions {A = ℝ} _≡_
-
-variable
-  x y z : ℝ
-  m n k : ℕ
+import Data.Nat.Properties as ℕₚ
+import Algebra.Definitions as AD
+open import Vampire
 
 infixl 6 _+ⁿ_
 infixl 7 _*ⁿ_
 _+ⁿ_ = ℕ._+_
 _*ⁿ_ = ℕ._*_
-_-_ : ℝ → ℝ → ℝ
-_/_ : ℝ → ℕ → ℝ
 \end{code}
-}
-%\and
-\codeblock{
-\begin{AgdaSuppressSpace}
-\begin{code}
-a - b = a + (- b)
-𝟘 = ι 0
-𝟙 = ι 1
-a / n = a * inv n
+
+\section{\label{sec:running}Case Study}
+
+We now show our integration at work on a realistic problem, chosen for its:
+\begin{description}
+  \item[practical relevance] --- it arose during one of our own
+    formalisation projects;
+  \item[non-triviality] --- Agda's built-in proof search could discharge
+    none of the goals, and a seasoned Agda developer needed roughly two days
+    to complete the proofs;\footnote{See ICplx.agda in the supplementary
+    material.}
+  \item[structure amenable to automation] --- the difficulty lies primarily
+    in mechanically assembling the constituent lemmas, whereas the
+    underlying mathematical insight is comparatively straightforward.  The
+    aim is therefore not to discover novel proof structure, but to automate
+    the tedious discharge of goals.
+\end{description}
+When formalising Fast Fourier Transform (FFT) algorithms and proving their
+correctness, we generalise the algorithm from the complex numbers to any
+commutative ring equipped with roots of unity.  As a sanity check, we
+must verify that our chosen axioms hold for the familiar case of the complex
+numbers and their roots of unity.  To this end, we axiomatise the reals
+together with elementary trigonometry, construct the complex numbers as
+pairs of reals, define roots of unity via complex exponentiation, and use
+\vampire to prove that this construction satisfies the axioms.
+
+\paragraph*{The interface}
+The axioms are the fields of a record: a carrier \AR{ℂ} with addition,
+negation, multiplication, constants \AR{𝟘ᶜ} and \AR{𝟙ᶜ}, roots of unity
+\AR{-ωᶜ}, and the left-hand laws of a commutative ring (the right-hand ones
+follow), stated with the names of the standard library (\cref{sec:agda-to-vampire}); for instance,
+\AF{LeftInverse}~\AR{𝟘ᶜ}~\AR{-ᶜ\_}~\AR{\_+ᶜ\_} unfolds to
+$\forall~a \to (\AR{-ᶜ}~a)~\AR{+ᶜ}~a \equiv \AR{𝟘ᶜ}$:
+\begin{mathpar}
+\codeblock{\begin{code}
+record Complex : Set₁ where
+  field
+    ℂ          : Set
+    𝟘ᶜ 𝟙ᶜ      : ℂ
+    _+ᶜ_ _*ᶜ_  : ℂ → ℂ → ℂ
+    -ᶜ_        : ℂ → ℂ
+    -ωᶜ        : ℕ → ℕ → ℂ
 \end{code}
 \begin{code}[hide]
-postulate
+  open AD {A = ℂ} _≡_
+  field
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+    +ᶜ-assoc  : Associative _+ᶜ_
+    +ᶜ-comm   : Commutative _+ᶜ_
+    +ᶜ-idl    : LeftIdentity 𝟘ᶜ _+ᶜ_
+    +ᶜ-inv    : LeftInverse 𝟘ᶜ -ᶜ_ _+ᶜ_
+    *ᶜ-assoc  : Associative _*ᶜ_
+    *ᶜ-comm   : Commutative _*ᶜ_
+    *ᶜ-idl    : LeftIdentity 𝟙ᶜ _*ᶜ_
+    *ᶜ-distl  : _*ᶜ_ DistributesOverˡ _+ᶜ_
+\end{code}
+}
+\end{mathpar}
+As there are no $0$-th roots of unity, \AR{-ωᶜ}~\AB{n}~\AB{k} stands for
+the $k$-th power of a primitive $(1 + n)$-th root of unity, morally
+$e^{-2\pi i k/(1 + n)}$, although any ring with roots of unity satisfying
+the laws will do.  Writing $\zeta^{k/n}$ for the $k$-th power of the
+primitive $n$-th root, the laws that we need are
+$$
+  \zeta^{0/x} = 1\qquad
+  \zeta^{yx/x} = 1\qquad
+  \zeta^{xk/xy} = \zeta^{k/y}\qquad
+  \zeta^{(y + z)/x} = \zeta^{y/x}\zeta^{z/x}
+$$
+which, with each denominator $x$ shifted to $1 + x$, become the remaining
+fields of the record:
+\begin{code}
+    ωᶜ-x-0    : ∀ x → -ωᶜ x 0 ≡ 𝟙ᶜ
+    ωᶜ-x-yx   : ∀ x y → -ωᶜ x ((1 +ⁿ x) *ⁿ y) ≡ 𝟙ᶜ
+    ωᶜ-xy-xk  : ∀ x y k → -ωᶜ (x +ⁿ y +ⁿ x *ⁿ y) ((1 +ⁿ x) *ⁿ k) ≡ -ωᶜ y k
+    ωᶜ-x-y+z  : ∀ x y z → -ωᶜ x (y +ⁿ z) ≡ -ωᶜ x y *ᶜ -ωᶜ x z
+\end{code}
+\begin{code}[hide]
+  infixl 6 _+ᶜ_
+  infixl 7 _*ᶜ_
+  infix 8 -ᶜ_
+\end{code}
+In the third law, $x + y + xy$ encodes the denominator $xy$, as
+$(1 + x)(1 + y) = 1 + (x + y + xy)$.
+
+\paragraph*{The reals}
+The reals are a record \AD{Reals} too; below, we show its fields compactly,
+grouped by kind and without the record header.  Besides the operations of
+a commutative ring, with \AR{ι}~0 and \AR{ι}~1 as zero and one, there are
+an embedding \AR{ι} of the naturals, an operation \AR{inv}, where
+$\AR{inv}~n$ stands for $1/(1 + n)$, the constant $\pi$, and sine and
+cosine.  Again, only the left-hand ring laws are axioms, and a few
+trigonometric identities suffice for complex exponentiation:
+\begin{code}[hide]
+record Reals : Set₁ where
+  infixl 6 _+_
+  infixl 7 _*_
+  infix 8 -_
+  field
+\end{code}
+\begin{mathpar}
+\codeblock{\begin{code}
+    ℝ           : Set
+    π           : ℝ
+    _+_ _*_     : ℝ → ℝ → ℝ
+    -_ sin cos  : ℝ → ℝ
+    ι inv       : ℕ → ℝ
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+    ι-inj    : ∀ m n → ι m ≡ ι n → m ≡ n
+    ι-+      : ∀ m n → ι (m +ⁿ n) ≡ ι m + ι n
+    ι-*      : ∀ m n → ι (m *ⁿ n) ≡ ι m * ι n
+    inv-mul  : ∀ n → ι (suc n) * inv n ≡ ι 1
+\end{code}
+\begin{code}[hide]
+  open AD {A = ℝ} _≡_
+  field
+\end{code}
+}
+\end{mathpar}
+\begin{mathpar}
+\codeblock{\begin{code}
+    +-assoc  : Associative _+_
+    +-comm   : Commutative _+_
+    +-idl    : LeftIdentity (ι 0) _+_
+    +-inv    : LeftInverse (ι 0) -_ _+_
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+    *-assoc  : Associative _*_
+    *-comm   : Commutative _*_
+    *-idl    : LeftIdentity (ι 1) _*_
+    *-distl  : _*_ DistributesOverˡ _+_
+\end{code}
+}
+\end{mathpar}
+\begin{mathpar}
+\codeblock{\begin{code}
+    sin[-x]   : ∀ x → sin (- x) ≡ - sin x
+    cos[-x]   : ∀ x → cos (- x) ≡ cos x
+    sin[2πn]  : ∀ n → sin (ι 2 * π * ι n) ≡ ι 0
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+    cos[2πn]  : ∀ n → cos (ι 2 * π * ι n) ≡ ι 1
+    sin[x+y]  : ∀ x y → sin (x + y) ≡ sin x * cos y + cos x * sin y
+    cos[x+y]  : ∀ x y → cos (x + y) ≡ cos x * cos y + - (sin x * sin y)
+\end{code}
+}
+\end{mathpar}
+
+\paragraph*{The construction}
+The complex numbers are built in a module parametrised by the reals
+\AB{R}, whose operations and laws thus become symbols and hints as in
+\cref{sec:agda-to-vampire}.  A complex number is a record of its real and
+imaginary parts, written \AB{a}~\AC{+}~\AB{b}~\AC{i}, with the usual
+operations; roots of unity are defined by Euler's formula, where \AR{inv}
+matches the convention for \AR{-ωᶜ}:
+\begin{code}[hide]
+module Construction (R : Reals) where
+  open Reals R
+\end{code}
+\begin{mathpar}
+\codeblock{\begin{code}
+  record ℂ : Set where
+    no-eta-equality; pattern; constructor _+_i
+    field re im : ℝ
+\end{code}
+\begin{code}[hide]
+  open ℂ
+
+  infixl 6 _+ᶜ_
+  infixl 7 _*ᶜ_
+  infix 8 -ᶜ_
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  ιᶜ : ℕ → ℂ
+  ιᶜ n = ι n + ι 0 i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  𝟘ᶜ 𝟙ᶜ : ℂ
+  𝟘ᶜ = ιᶜ 0
+  𝟙ᶜ = ιᶜ 1
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  -ᶜ_ : ℂ → ℂ
+  -ᶜ a = (- re a) + (- im a) i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  e^i_ : ℝ → ℂ
+  e^i x = cos x + sin x i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  ℂ-η : ∀ a → a ≡ re a + im a i
+  ℂ-η (x + y i) = refl
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  _+ᶜ_ : ℂ → ℂ → ℂ
+  a +ᶜ b = (re a + re b) + (im a + im b) i
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  -ωᶜ : ℕ → ℕ → ℂ
+  -ωᶜ n k = e^i (- (ι 2 * π * ι k * inv n))
+\end{code}
+}
+\and
+\codeblock{\begin{code}
+  _*ᶜ_ : ℂ → ℂ → ℂ
+  a *ᶜ b = (re a * re b + - (im a * im b)) + (re a * im b + im a * re b) i
+\end{code}
+}
+\end{mathpar}
+The record \AD{ℂ} has no $\eta$-rule on purpose.  With it, Agda would
+contract \AR{re}~\AB{a}~\AC{+}~\AR{im}~\AB{a}~\AC{i} to \AB{a} whenever it
+normalises a goal or a hint, even in the statement of \AF{ℂ-η}, which
+would become \AB{a}~\AD{≡}~\AB{a}.  The $\eta$-law, which relates a complex
+number to its parts, would thus vanish from every problem, and \vampire
+would get stuck on the proofs that need it.  Without the rule, $\eta$ is
+the lemma \AF{ℂ-η}, proved by pattern matching and passed as a hint.
+
+\paragraph*{Proving the laws}
+It remains to fill in the record \AD{Complex}, proving each law with
+\AM{by-vampire-with} in a configuration that runs the CASC portfolio
+(\cref{sec:back-in-agda}).  Every ring law gets the same hints,
+\AF{ℂ-laws}: \AF{ℂ-η}, the ring laws of the reals, and their right
+distributivity \AF{*-distr}, which is itself proved by \vampire.  Neither
+\AF{*-distr} nor \AF{ℂ-η} slows down the laws that do not need them, so
+there is no need to tailor the hints to each law.  The
+laws of roots of unity, \AF{ω-laws}, also get the properties of \AR{ι}, \AR{inv} and the
+trigonometric functions, and four lemmas about the naturals from the
+standard library: left distributivity of multiplication over addition,
+commutativity and associativity of addition, and $n \cdot 1 = n$.
+\begin{code}[hide]
+  casc : Config
+  casc = record default-config
+    { vampire-args = "--mode" ∷ "casc" ∷ "--cores" ∷ "0" ∷ "-t" ∷ "60" ∷ [] }
 \end{code}
 \begin{code}
-  inv-* : ι (1 +ⁿ n) * inv n ≡ 𝟙
-  ι-inj : ι n ≡ ι m → m ≡ n
-  ι-+ : ι (m +ⁿ n) ≡ ι m + ι n
-  ι-* : ι (m *ⁿ n) ≡ ι m * ι n
+  laws : Hints
+  laws = ℂ-η ∷ +-assoc ∷ +-comm ∷ +-idl ∷ +-inv ∷ *-assoc ∷ *-comm ∷ *-idl ∷ *-distl ∷ []
+
+  *-distr : ∀ x y z → (y + z) * x ≡ y * x + z * x
+  *-distr = by-vampire laws
+
+  ℂ-laws : Hints
+  ℂ-laws = *-distr ∷ laws
+
+  ω-laws : Hints
+  ω-laws = ι-inj ∷ ι-+ ∷ ι-* ∷ inv-mul
+         ∷ sin[-x] ∷ cos[-x] ∷ sin[2πn] ∷ cos[2πn] ∷ sin[x+y] ∷ cos[x+y]
+         ∷ ℕₚ.*-distribˡ-+ ∷ ℕₚ.+-comm ∷ ℕₚ.+-assoc ∷ ℕₚ.*-identityʳ ∷ ℂ-laws
+
+  complex : Complex
+  complex = record
+    { ℂ = ℂ ; 𝟘ᶜ = 𝟘ᶜ ; 𝟙ᶜ = 𝟙ᶜ ; _+ᶜ_ = _+ᶜ_ ; _*ᶜ_ = _*ᶜ_ ; -ᶜ_ = -ᶜ_ ; -ωᶜ = -ωᶜ
+    ; +ᶜ-assoc  = by-vampire-with casc ℂ-laws
+    ; +ᶜ-comm   = by-vampire-with casc ℂ-laws
+    ; +ᶜ-idl    = by-vampire-with casc ℂ-laws
+    ; +ᶜ-inv    = by-vampire-with casc ℂ-laws
+    ; *ᶜ-assoc  = by-vampire-with casc ℂ-laws
+    ; *ᶜ-comm   = by-vampire-with casc ℂ-laws
+    ; *ᶜ-idl    = by-vampire-with casc ℂ-laws
+    ; *ᶜ-distl  = by-vampire-with casc ℂ-laws
+    ; ωᶜ-x-0    = by-vampire-with casc ω-laws
+    ; ωᶜ-x-yx   = by-vampire-with casc ω-laws
+    ; ωᶜ-xy-xk  = by-vampire-with casc ω-laws
+    ; ωᶜ-x-y+z  = by-vampire-with casc ω-laws
+    }
 \end{code}
-\end{AgdaSuppressSpace}
-}
-%\and
-\codeblock{\begin{code}
-  +-assoc : Associative _+_
-  +-comm : Commutative _+_
-  +-idl : LeftIdentity 𝟘 _+_
-  +-invl : LeftInverse 𝟘 -_ _+_
-  *-assoc : Associative _*_
-  *-comm : Commutative _*_
-  *-idl : LeftIdentity 𝟙 _*_
-  *-+-distl : _*_ DistributesOverˡ _+_
-\end{code}
-}
-\end{mathpar}
-The trigonometric equalities that follow are sufficient to derive the
-usual identities for complex exponentiation:
-\begin{mathpar}
-\codeblock{\begin{code}
-  sin[-x]  : sin (- x) ≡ - sin x
-  cos[-x]  : cos (- x) ≡   cos x
-  sin[2πn] : sin (ι 2 * π * ι n) ≡ 𝟘
-\end{code}
-}
-\codeblock{\begin{code}
-  cos[2πn] : cos (ι 2 * π * ι n) ≡ 𝟙
-  sin[x+y] : sin (x + y) ≡ sin x * cos y + cos x * sin y
-  cos[x+y] : cos (x + y) ≡ cos x * cos y - sin x * sin y
-\end{code}
-}
-\end{mathpar}
-Having prepared the real and trigonometric infrastructure, we implement complex
-numbers as ordered pairs of reals and define the usual arithmetic operations.
-Complex exponentiation is defined via the Euler formula, and roots of unity
-are obtained by applying this function to the appropriate angle.  Note that
-our ``division'' by $n$ aligns with the desired definition of
-\AF{-ω} which expects the first argument to be non-zero.
-\begin{mathpar}
-\codeblock{\begin{code}
-data ℂ : Set where
-  _+_i : (re im : ℝ) → ℂ
-\end{code}
-}
-\and
-\codeblock{\begin{code}
-ιᶜ : ℕ → ℂ
-ιᶜ n = ι n + 𝟘 i 
-\end{code}
-}
-\and
-\codeblock{\begin{code}
-𝟘ᶜ = ιᶜ 0
-𝟙ᶜ = ιᶜ 1
-\end{code}
-}
-\and
-\codeblock{\begin{code}
-_+ᶜ_ : ℂ → ℂ → ℂ
-(a + b i) +ᶜ (c + d i) = (a + c) + (b + d) i
-\end{code}
-}
-\and
-\codeblock{\begin{code}
--ᶜ_ : ℂ → ℂ
--ᶜ (x + y i) = (- x) + (- y) i
-\end{code}
-}
-\and
-\codeblock{\begin{code}
-_*ᶜ_ : ℂ → ℂ → ℂ
-(a + b i) *ᶜ (c + d i) = (a * c - b * d) + (a * d + b * c) i
-\end{code}
-}
-\and
-\codeblock{\begin{code}
-e^i_ : ℝ → ℂ
-e^i_ x = (cos x) + (sin x) i
-\end{code}
-}
-\and
-\codeblock{\begin{code}
--ωᶜ : ℕ → ℕ → ℂ
--ωᶜ n k = e^i (- ι 2 * π * ι k / n)
-\end{code}
-}
-\end{mathpar}
-The aim now is to demonstrate that the twelve theorems---eight concerning ring
-properties and four concerning roots‑of‑unity properties---introduced at the
-beginning of this section hold for \AF{ℂ} under the operations defined above. We
-translate the preceding definitions, together with the properties of the real
-and natural numbers and apply \vampire to each goal. Detailed
-specifications are provided in the supplementary material located in the
-subdirectory \texttt{complex}. Here we simply note that all twelve theorems were proved
-automatically in a fraction of a second---an outcome that is both gratifying and
-somewhat surprising, given that some of the generated proofs comprise roughly
-three hundred lines of code. We regard this result as compelling evidence that
-the proposed approach is practical.
+All twelve laws are thus proved automatically.  \vampire finds each proof
+in a fraction of a second, and \textsc{Isinglass} translates it in about a
+tenth of a second, although the largest proofs have some twenty steps and
+over thirty kilobytes of Agda.  Checking the whole development, with the
+provers, takes about 25 seconds, most of which is spent by Agda building
+the problems and checking the proofs; with the proofs kept
+(\cref{sec:back-in-agda}), it takes about 6 seconds.\footnote{See
+Complex.agda and ComplexKept.agda in the supplementary material.}
+Compared with the two days of the manual proofs, this shows that the
+approach is practical.
