@@ -1,33 +1,21 @@
-SRC := TYPES26.tex \
-			 intro.tex \
-			 background.tex \
-			 method.tex \
-			 discussion.tex \
-			 related.tex \
-			 conclusions.tex \
-			 TYPES26.bib  
+# The literate Agda files are checked with types26.agda-lib (the standard
+# library and the repository root, for Vampire), as in the editor.
+AGDA_TEX := $(patsubst %.lagda,latex/%.tex,$(wildcard *.lagda))
 
 all: TYPES26.pdf
 
-# Dependencies
-TYPES26.pdf: $(SRC)
+TYPES26.pdf: $(wildcard *.tex) TYPES26.bib $(AGDA_TEX)
+	TEXINPUTS=./latex:$$TEXINPUTS latexmk -pdf -f -pdflatex='pdflatex -halt-on-error' TYPES26.tex
 
-# Literate Agda files
-.PHONY: TYPES26.tex background.tex method.tex
-method.tex: latex/agda-to-vampire.tex
-background.tex: latex/agda-intro.tex
-TYPES26.tex: latex/running-example.tex
-
-%.pdf: %.tex
-	TEXINPUTS=./latex:$$TEXINPUTS latexmk -pdf -f -pdflatex='pdflatex -halt-on-error' $<
-
-latex/%.tex : %.lagda
-	agda --latex -l standard-library -i ../.. -i . $< #--only-scope-checking $<
-	# Fucking LIPIcs style dies with Agda's output
-	# what a piece of shit!
+# Fucking LIPIcs style dies with Agda's output
+# what a piece of shit!
+latex/%.tex: %.lagda
+	agda --latex $<
 	sed -i -e 's/\[\\AgdaEmptyExtraSkip\]//' $@
 
 clean:
 	latexmk -c
 	$(RM) *.ptb *.bbl latex/*.tex
 	$(RM) TYPES26.pdf
+
+.PHONY: all clean
