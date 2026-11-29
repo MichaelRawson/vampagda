@@ -1,6 +1,7 @@
 \section{\label{sec:intro}Introduction}
 
-Dependently typed proof assistants such as Lean, Agda and Rocq are powerful
+Dependently typed proof assistants such as Lean~\cite{lean4},
+Agda~\cite{agda} and Rocq~\cite{rocq} are powerful
 environments for correct‑by‑construction programming and formal theorem
 proving. Thanks to the Curry–Howard correspondence, program invariants or
 theorems are expressed as types, and correctness follows once the corresponding
@@ -23,14 +24,15 @@ At that juncture an ITP faces a choice: rely on external ATPs
 --- which raises compatibility and trust issues ---
 or implement proof search procedures inside the ITP.
 Typical internal procedures are significantly weaker than the state of the art in ATP.
-Practical ``hammer'' systems such as Isabelle's Sledgehammer or CoqHammer
-use an external ATP to find an initial proof, then use that proof as a ``hint''
+Practical ``hammer'' systems such as Isabelle's
+Sledgehammer~\cite{sledgehammer} or CoqHammer~\cite{coqhammer} use an external ATP to find an initial proof, then use that proof as a ``hint''
 to reconstruct another proof using internal certified procedures.
 The hint could be merely the premises required to prove a goal,
 or using intermediate steps from the untrusted proof.
 Sledgehammer works particularly well because the internal prover \emph{metis}
 is relatively strong, and because Isabelle/HOL's logic is similar to that of ATPs.
-Dependently-typed systems do not enjoy these advantages.
+Dependently-typed systems do not enjoy these advantages; Agda, for
+instance, offers only a small built-in proof search.
 
 Here we pursue a deliberately lightweight variant of this approach,
 playing to the strengths of existing systems.
@@ -44,16 +46,27 @@ translation to a well‑chosen fragment, we avoid intrusive changes to either
 system while still enabling substantial automation.
 Proof re-construction also becomes substantially easier: if a proof is found by the external ATP,
 it is almost always reconstructed.
+The fragment is first-order, but it can be used anywhere in a dependently
+typed development, for instance inside a module parametrised by a record of
+operations and laws, as in our case study.
 
 Concretely, we integrate Agda --- based on Martin‑Löf type theory --- with
-\vampire, a leading ATP and multi‑time winner of CADE ATP System Competition (CASC). We use
-Agda's reflection facilities to extract the current goal and environment and to
-emit Vampire problems. This reflection‑based technique does not require any
-changes to Agda. \vampire's proof output, when successful, is translated back into
-Agda using \textsc{Isinglass}, a compact reconstruction engine implemented in Prolog: Prolog's
-native search facilities map naturally to the reconstruction task.
-\vampire's classical clausal proofs are rendered constructive by reading each clause in the style of Friedman's $A$-translation. The
-resulting proof term is then certified by Agda's typechecker.
+\vampire~\cite{vampire}, a leading ATP and multi‑time winner of the CADE ATP
+System Competition (CASC)~\cite{casc}.  The whole round trip is a single
+Agda macro, \AM{by-vampire}, which fills a hole.  It uses Agda's reflection
+facilities to extract the goal and the hints given by the user, and emits a
+\vampire problem in SMT-LIB~\cite{smtlib}; this requires no changes to
+Agda.  \vampire's proof, in the TSTP format~\cite{tptp}, is translated back
+into Agda by \textsc{Isinglass}, a compact reconstruction engine implemented
+in Prolog: Prolog's native search facilities map naturally to the
+reconstruction task.  \vampire's classical clausal proofs are rendered
+constructive by reading each clause in the style of Friedman's
+$A$-translation.  The resulting proof term is then certified by Agda's
+typechecker.  Since both formats are standard, other ATPs that produce TSTP
+proofs could be used in the same way, given reconstruction rules for their
+inferences.  Finally, as calling external tools
+during type-checking is not always welcome, the generated proofs can be kept
+as ordinary Agda code.
 
 A central claim of this work is that such lightweight integration --- applying
 each tool for what it already does best --- demands minimal implementation
@@ -61,6 +74,12 @@ effort and maintenance compared with deep, invasive integration. Our prototype
 implementation is already practical: we used it to discharge
 properties of a representation of the complex field with roots of unity that
 arose in a real research project. What previously required an Agda specialist
-around two full days is produced automatically.
-The remainder of the paper describes the translated fragment, translation
-and reconstruction, implementation details, and a case study.
+around two full days is produced automatically, in seconds.
+
+After some background (\cref{sec:background}), we describe the round trip
+(\cref{sec:method}): the translation of Agda goals into \vampire problems,
+the transformation of \vampire's proofs and their translation into Agda
+terms, and how the proofs get back into Agda.  We then present the case
+study (\cref{sec:running}), discuss limitations and future work
+(\cref{sec:discussion}), and review related work
+(\cref{sec:related}).

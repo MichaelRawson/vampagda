@@ -175,13 +175,17 @@
   A central difficulty arises from the fact that most ATPs operate in classical
   first‑order logic, whereas these proof assistants are grounded in constructive
   dependent type theory. We identify an expressive fragment of both
-  languages---essentially equational clausal logic---that admits sound, straightforward translations in both directions.
+  languages---Horn clauses over equations and predicates on first-order types---that admits sound, straightforward translations in both directions.
   %
-  The approach produces a prototype system for Agda forwarding
-  proof obligations to the ATP \vampire, then transforming the resulting classical
-  proof into a constructive proof term that Agda can type‑check. The
-  prototype automatically derives proofs concerning the properties of a complex field equipped with roots of unity,
-  which took professional Agda developers two full days to complete.
+  We implement the approach for Agda and the ATP \vampire as a macro that
+  fills a hole: it reflects the goal and the given hints, sends them to
+  \vampire, and transforms the resulting classical proof into a
+  constructive proof term, which Agda then type-checks.  Generated proofs can
+  be kept as ordinary Agda code, so that the development no longer needs the
+  external tools.
+  The macro automatically proves the properties of a complex field
+  equipped with roots of unity, in seconds, where a seasoned Agda developer
+  needed two full days.
 \end{abstract}
 
 \input{intro}
