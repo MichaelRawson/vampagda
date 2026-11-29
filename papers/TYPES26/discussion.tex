@@ -23,10 +23,28 @@ We also wish to support term synthesis for proof‑relevant types~\cite{proof-re
 For example, synthesising an inhabitant of type $\mathbb{N}$ can
 be reduced to a Vampire goal \texttt{nat}.
 This would then be provable using an \emph{axiom} \texttt{zero}.
+A natural target beyond that are \emph{essentially algebraic}
+theories, which can express dependent type theory in full
+generality~\cite[Section~5.2]{cwf}.  They are close to our Horn fragment,
+but their operations may take equations as arguments: composition in a
+category, for instance, takes morphisms $f$ and $g$ together with a proof
+that $\mathrm{src}~f = \mathrm{tgt}~g$.  Terms in \vampire cannot contain
+proofs, so such operations would have to be encoded, say as total
+functions whose laws are guarded by the equations, and the proofs of the
+guards passed back to the Agda operations during reconstruction.
 CoqHammer~\cite{coqhammer} and Lean‑auto~\cite{leanauto} demonstrate that
 more elaborate translations for more of Agda are feasible, but the details need to be reconciled
 with the approach taken here.
 \todo{Fit Harrop in here somehow?}
+
+\paragraph*{Setoids}
+Without quotients, Agda developments often work with setoids, types
+equipped with an equivalence relation, as throughout the algebraic
+hierarchy of the standard library.  \vampire can treat the relation as
+equality without any change, as long as the hints say that the operations
+respect it; on the way back, \textsc{Isinglass} would use the setoid's
+reflexivity, symmetry, transitivity and those congruences instead of the
+lemmas about \AD{\_≡\_}.
 
 \paragraph*{Readable Proofs}
 The generated proofs mirror \vampire's proofs, producing one \AF{letp} binding for each step of a \vampire proof.

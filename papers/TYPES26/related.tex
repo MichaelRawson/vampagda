@@ -1,6 +1,6 @@
 \section{\label{sec:related}Related Work}
 Combining automated and interactive theorem proving is a relatively young idea.
-Ahrendt et al~\cite{ahrendt} are prescient in their assessment of the promise and challenges involved.
+Ahrendt et al.~\cite{ahrendt} are prescient in their assessment of the promise and challenges involved.
 It is encouraging that of six challenges they identify in their Section 2, two are completely solved,
 significant progress has been made on large theories and inductive reasoning,
 and only mismatched logic and lack of specialisation to the target domain remain unresolved.
@@ -53,7 +53,9 @@ approach, that project encodes the sub‑language explicitly within Agda (giving
 it semantics and defining syntactic translations), which provides a precise
 specification of the fragment but imposes a substantial manual encoding burden
 on users and maintainers.
-Agda's built‑in automatic search (historically \emph{Agsy})
-attempts to synthesise inhabitants for a goal type and is effective
-for simple cases, but it rarely suffices where non‑trivial composition of
-premises or sophisticated search is required.
+Agda's built-in proof search, Mimer~\cite{mimer}, which replaced
+\emph{Agsy} in Agda~2.7.0, synthesises inhabitants of a goal type by
+type-directed search over the definitions in scope.  It is effective for
+simple cases, but it rarely suffices where non-trivial composition of
+premises, such as long chains of equational rewriting, is required: it
+proves none of the goals of our case study (\cref{sec:running}).

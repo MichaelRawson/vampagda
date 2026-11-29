@@ -98,8 +98,10 @@ example, consider \AD{IsEven} and propositional equality:
 \end{code}
 }
 \end{mathpar}
-The type \AD{\_≡\_} asserts that two terms are equal when they reduce to
-the same normal form; we translate this type as logical equality.
+Its only constructor \AC{refl} type-checks as a proof of
+\AB{x}~\AD{≡}~\AB{y} when \AB{x} and \AB{y} are definitionally equal,
+for instance, when they evaluate to the same term; other equations must be
+proved.  We translate this type as logical equality.
 
 Finally, Agda provides a reflection mechanism, which yields a syntactic
 representation (an abstract syntax tree) of internal terms --- a facility
