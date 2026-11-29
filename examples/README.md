@@ -40,7 +40,10 @@ see `../tools/executables`).
 - `Complex.agda`: the running example of the paper.  The complex numbers
   are a record of operations, roots of unity and laws, built over a record
   of axioms of the reals; Vampire proves the laws, in casc mode, with laws
-  of the reals and earlier lemmas as hints.  About 20 s.
+  of the reals and earlier lemmas as hints.  About 25 s.
+- `ICplx.agda`: the same laws proved by hand, for comparison: the proofs
+  that took a seasoned Agda developer about two days.  It does not use
+  Vampire.
 
 Keeping a proof, so that a lemma no longer runs the provers at every
 check: `print-vampire-proof "name" hints` writes the proof to a module of

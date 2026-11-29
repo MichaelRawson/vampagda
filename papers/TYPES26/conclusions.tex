@@ -10,21 +10,23 @@
 We have demonstrated a lightweight integration of Agda with the automated
 theorem prover \vampire that yields substantial proof‑automation for tedious
 goals while preserving the trusted‑core guarantees of an interactive theorem
-prover. By harnessing Agda's reflection facilities to emit \vampire problems and
-reconstructing resulting proofs in Agda through a compact Prolog‑based
-engine, the workflow mirrors the ``hammer'' paradigm without demanding invasive
-modifications to either system. Crucially, the approach is not intrinsically
+prover. A single macro reflects the goal and the hints, emits a \vampire
+problem, and reconstructs \vampire's proof as an Agda term through a compact
+Prolog‑based engine; Agda then checks the term like any other.  The workflow
+mirrors the ``hammer'' paradigm without demanding invasive modifications to
+either system, and the proofs it finds can be kept as ordinary Agda code, so
+that a finished development checks without the external tools.  Crucially, the approach is not intrinsically
 tied to Agda: any dependently‑typed proof assistant that offers reflective extraction
 (\eg{} Lean or Idris) could replace the Agda front-end whilst reusing very similar
 \vampire translation and proof‑conversion machinery. Likewise, the method is not
-\vampire-specific; with relatively little implementation effort alternative ATPs
-can be used, allowing the framework to benefit from future advances in automated reasoning.
+\vampire-specific: alternative ATPs that produce TSTP proofs can be used,
+given reconstruction rules for their inferences, allowing the framework to benefit from future advances in automated reasoning.
 
-Our prototype tackles a challenging ITP/ATP pairing: Agda
-provides virtually no built‑in tactics, and Vampire represents a maximalist ATP
-with a rich inference repertoire. Yet the system discharges non‑trivial
-lemmas---such as those concerning roots-of-unity properties---immediately,
-thereby markedly reducing the overall development effort. These
+Our prototype tackles a challenging ITP/ATP pairing: Agda has no tactic
+language and only a small built‑in proof search, and \vampire represents a
+maximalist ATP with a rich inference repertoire.  Yet the system discharges
+all twelve laws of our case study in about 25 seconds, where the manual
+proofs took two days. These
 findings indicate that a carefully-chosen fragment of dependent type theory can
 serve as a robust bridge between interactive and automated provers, and invite
 further exploration of richer fragments, tighter ATP integration, and broader

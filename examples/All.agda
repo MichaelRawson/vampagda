@@ -1,6 +1,6 @@
 {-# OPTIONS --allow-exec #-}
 -- The examples that are expected to check, but Complex (which runs the
--- provers for about 20 s; ComplexKept is its proofs, kept) and Pretty
+-- provers for about 25 s; ComplexKept is its proofs, kept) and Pretty
 -- (whose --rewriting importing modules would need too): agda All.agda
 -- checks them all.  Agda does not check a module again if its interface
 -- is up to date, so the macros of an example run only when it, Vampire or
@@ -15,6 +15,7 @@ import CustomConfig
 import Datatypes
 import Example
 import Harder
+import ICplx
 import Kept
 import Manual
 import Predicates
