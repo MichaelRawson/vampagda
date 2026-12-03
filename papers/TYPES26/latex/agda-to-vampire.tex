@@ -167,8 +167,8 @@ The anonymous module makes \AB{G} a parameter of every definition in it,
 and \AK{open}~\AD{Grp}~\AB{G} brings the fields of \AB{G} into scope, so
 that \AR{\_+\_} stands for \AR{Grp.\_+\_}~\AB{G}.
 Agda's own proof search does not find this proof, but \vampire finds one
-instantly.\footnote{Further group lemmas are proved in the same way in
-Example.agda and Harder.agda in the supplementary material.}
+instantly.\footnote{Further group lemmas are proved similarly
+ in the supplementary material (\texttt{Example.agda}, \texttt{Harder.agda}).}
 The macro proceeds in four stages:
 (i) it reflects the goal and the hints, and collects the symbols that they
 mention;
@@ -176,8 +176,8 @@ mention;
 (iii) it prints them as a first-order problem and runs \vampire on it;
 and
 (iv) it turns \vampire's proof into an Agda term, which fills the hole.
-The problem is written in SMT-LIB~\cite{smtlib} rather than
-TPTP~\cite{tptp}, because SMT-LIB can express datatypes.
+The problem is written in the SMT-LIB~\cite{smtlib} input format,
+rather than TPTP~\cite{tptp}, because SMT-LIB can express datatypes.
 This section describes the first three stages; the last one is the
 subject of \cref{sec:proof-transform,sec:vampire-to-agda,sec:back-in-agda}.
 
@@ -369,6 +369,8 @@ $\forall~x~y \to x * y \equiv y * x$, so a hint of type
 take arguments of first-order types, becomes a datatype for \vampire.
 Every other type, such as the type \AD{List}~\AD{V} of lists over \AD{V},
 becomes an uninterpreted sort.
+\vampire does support some kinds of polymorphic datatypes (including \AD{List}),
+but we did not yet investigate these.
 \end{itemize}
 Disjunctions, negations and existentials are not supported, and neither is
 case analysis on datatypes.  We come back to these in \cref{sec:discussion}.

@@ -16,20 +16,22 @@ But we would simply like $\Gamma \vdash G$, with no extra negations.
 This leads us to another observation.
 \begin{tcolorbox}
 \textbf{Observation.}
-\vampire's clausal proofs remain valid if every clause $L_1 \vee \ldots \vee L_n$ is read as $\mathord{\sim} L_1 \to \ldots \to \mathord{\sim} L_n \to R$, where $\mathord{\sim} L$ abbreviates $L \to R$ for an arbitrary ground $R$.
+Clauses $L_1 \vee \ldots \vee L_n$ can be written $\lnot L_1 \to \ldots \to \lnot L_n \to \bot$.
+Furthermore, negation $\lnot F$ can be read as a shorthand for $F \to \bot$.
 \end{tcolorbox}
 \noindent
-This allows us to transform the proof mechanically, in the style of Friedman's $A$-translation~\cite{friedman}: $\bot$ is replaced with $R$ throughout.
-The negated goal is the unit clause $\lnot G$, that is $G \to \bot$, so the literal $\lnot G$ becomes $\mathord{\sim} G = G \to R$, and the clause is read as $\mathord{\sim}\mathord{\sim} G \to R$, that is, $((G \to R) \to R) \to R$.
-Since the reading is valid for any $R$, we may choose $R$ to be $G$ itself.
-The negated goal then becomes $((G \to G) \to G) \to G$, which holds trivially, by $\lambda k.~k~(\lambda g.~g)$, with no double-negation elimination involved; and the empty clause becomes $G$, so we obtain $\Gamma \vdash G$ immediately.
+This allows us to transform the proof mechanically, in the style of Friedman's $A$-translation~\cite{friedman}: $\bot$ is replaced with with an arbitrary ground $R$ throughout.
+The negated goal is the unit clause $\lnot G$, i.e. $\lnot \lnot G \to \bot$, which becomes $((G \to R) \to R) \to R$ after transformation.
+Since the transform is valid for any $R$, we may choose $R$ to be $G$ itself.
+The negated goal then becomes $((G \to G) \to G) \to G$, which holds trivially and constructively.
+At the same time, the empty clause $\bot$ becomes $G$, so we obtain $\Gamma \vdash G$ immediately.
 But we still require a constructive proof.
 \begin{tcolorbox}
 \textbf{Observation.}
 \vampire's core calculus is constructively valid.
 \end{tcolorbox}
 \noindent
-The classical aspects of \vampire are confined to the normal form translation (which may, e.g., perform double-negation elimination), and the principle of proof by refutation.
+The classical aspects of \vampire are confined to the normal form translation (which may perform e.g. double-negation elimination), and the principle of proof by refutation.
 Overall, this means that an Agda hole $G$ in context $\Gamma$ can be translated into an input that \vampire can attempt (\cref{sec:agda-to-vampire}), and the resulting proof can be transformed (\cref{sec:proof-transform}) into a constructive proof of $\Gamma \vdash G$ as Agda terms (\cref{sec:vampire-to-agda}), which automatically fills the hole (\cref{sec:back-in-agda}).
 We will now be precise about the details of this round-trip.
 
@@ -81,7 +83,7 @@ We have not implemented \emph{all} of \vampire's inferences for this prototype, 
 	\item $\forall xy.~-x + (x + y) = y$ (superposition 6, 1)
 	\item $\forall x.~(--x) + 0 = x$ (superposition 8, 2)
 	\item $\forall xy.~y + x = (--y) + x$ (superposition 8, 8)
-	\item $\forall x. x + 0 = x$ (superposition 9, 10)
+	\item $\forall x.~x + 0 = x$ (superposition 9, 10)
 	\item $\forall x.~0 = x + -x$ (superposition 2, 10)
 	\item $0 = u + 0$ (superposition 7, 12)
 	\item $0 = u$ (superposition 13, 11)
@@ -97,15 +99,14 @@ At this stage we have a set of definite clauses $\Gamma$, a ground atom $G$, and
 The input set is already in CNF, so \vampire's preprocessing rules do not apply and the proof of $\Gamma, \lnot G \vdash \bot$ will only involve rules of the superposition calculus given above\footnote{this is not quite true, but the details are not important here: more on this in \cref{sec:edge-cases}}.
 \vampire's clauses are classical disjunctions, which have no direct constructive reading.
 Instead, following Friedman (\cref{sec:friedman}), we fix a ground $R$, to be instantiated to the goal atom $G$ at the end, and write $\mathord{\sim} F$ for $F \to R$.
-\todo{MR: notation changed from a fixed $G$ to a parameter $R$ (instantiated to $G$ at the end), to match the introduction to this section and the \texttt{R} of the generated proofs in \cref{sec:back-in-agda}; please check, especially when merging with \cref{sec:friedman}.}
 A clause $L_1 \vee \ldots \vee L_n$ is then read as the type
 $$\forall \bar{x}.~\mathord{\sim} L_1 \to \ldots \to \mathord{\sim} L_n \to R$$
 so that a positive literal $P$ contributes a hypothesis $P \to R$ and a negative literal $\lnot P$ contributes a hypothesis $\mathord{\sim}\mathord{\sim} P = (P \to R) \to R$.
 In particular, no double-negation elimination is ever required, and the empty clause $\bot$ is read as $R$.
 Nothing here depends on the clauses being Horn: any clause produced by \vampire, including those with several positive literals, has such a reading.
-We write $\mathord{\sim} C$ for the sequence of hypotheses arising from a (possibly empty) part $C$ of a clause.
+We write $\mathord{\sim} C$, $\mathord{\sim} D$ for the sequence of hypotheses arising from a (possibly empty) part $C$ of a clause.
 
-Each rule of the superposition calculus remains valid under this reading, for \emph{any} $R$: we show this definitively by giving a translation to Agda in \cref{sec:vampire-to-agda}.
+Each rule of the superposition calculus is constructively valid under this reading, for \emph{any} $R$ (\cref{sec:vampire-to-agda}).
 It remains to deal with the leaves of the proof.
 A definite input clause $P_1 \wedge \ldots \wedge P_n \to Q$ given by an Agda term $t$ is easily transformed into its reading $\mathord{\sim}\mathord{\sim} P_1 \to \ldots \to \mathord{\sim}\mathord{\sim} P_n \to \mathord{\sim} Q \to R$ by the term
 $$\lambda k_1 \ldots k_n q.~k_1~(\lambda p_1.~\ldots~k_n~(\lambda p_n.~q~(t~p_1 \ldots p_n)))$$
@@ -133,8 +134,7 @@ Our reading of clauses is essentially the $A$-translation of their double-negati
 \subsection{Translating the Proof to Agda}
 \label{sec:vampire-to-agda}
 We now need to translate any inference of the superposition calculus, under the reading above, into an Agda proof term.
-This is neither difficult nor novel: a very similar translation using a doubly-negated representation is given in a slightly different context by Burel~\cite{burel}.
-However, we sketch the scheme here to give the main idea.
+We use a translation due to Burel~\cite{burel}, which we sketch here to give the main idea in uniform notation.
 For the sake of clarity we present a ground calculus and leave it to the reader to insert the appropriate introduction and instantiation of variables.
 Corresponding with the inference rules of \vampire's core calculus:
 \begin{mathpar}
@@ -178,19 +178,17 @@ We think this improved behaviour is because the Prolog program \emph{knows it is
 There is one final mismatch between \vampire's logic and Agda's: empty domains.
 In classical first-order logic, all domains are considered implicitly non-empty, so that $\forall x.~P(x)$ and $\forall x.~(P(x) \implies Q)$ entail $Q$.
 However, this does not always hold in Agda as the domain of $x$ may have \emph{no} inhabitants.
-When this situation occurs, \textsc{Isinglass} looks around for bound variables or constants of the appropriate sort to show that the domain is inhabited.
-In the rare event that this still fails, the step cannot be translated: \AM{by-vampire} then reports an error, and the proof can instead be kept with a hole for the user to fill (\cref{sec:back-in-agda}).
+When this situation occurs, \textsc{Isinglass} looks around for bound variables, constants, or small compound terms of the appropriate sort to show that the domain is inhabited.
+In the rare event that this still fails, the step cannot be translated: \AM{by-vampire} then reports an error.
+The proof can instead be kept with a hole for the user to fill (\cref{sec:back-in-agda}).
 
 
 \vampire also has more inferences than we admitted earlier: at the time of writing it has around 200 (!).
 This was not a concern in practice: many relate to inputs like arithmetic outside of the fragment we consider here; some relate to translation into clause normal form, unnecessary here; and some are special cases of the core calculus and can be dealt with as such.
-We must only handle the remainder, which turn out to be straightforward.
+We must only handle the remainder, which mostly turn out to be straightforward.
 \vampire likes to introduce and eliminate definitions for terms as it sees fit, and we must go along with it.
 Introducing definitions is easy, for they simply become Agda definitions.
 Eliminating definitions is more involved but is essentially equational reasoning of the same flavour as the superposition rule.
 \vampire also knows about the properties of inductively-defined datatypes, and will, e.g., deduce $x = y$ and $l = k$ from $x :: l = y :: k$.
 This kind of reasoning turns out to be mechanical and easy to translate.
-In the end, we handle 21 named inferences.\todo{MR: update count for \textsc{Isinglass}. Also: README lists datatypes as unsupported --- is the datatype reasoning above still handled for Agda?}
-
-Some inferences will prove difficult to handle fully in this context, including those which introduce new symbols without an obvious definition, or perform a reduction to SAT~\cite{uses-of-sat}.
-If desired, it is possible to disable \vampire's more flamboyant options in exchange for reduced proving power: we would recommend the command line flag \verb|--forced_options| \verb|av=off:ins=0:gsp=off:gs=off:tha=off:ep=off:gtg=off|.
+There are a few remaining inferences that \textsc{Isinglass} cannot reconstruct, mostly because \vampire does not yet print a sufficiently-detailed proof~\cite{uses-of-sat}. They did not appear during our experiments.

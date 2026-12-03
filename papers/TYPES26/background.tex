@@ -24,8 +24,6 @@ Equations $s = t$ are merely a special atom with two arguments.
 A first-order \emph{clause} is a universally-quantified disjunction of literals, from which we will usually omit the quantifiers.
 A Horn clause is a clause with at most one positive literal, called its \emph{head}.
 We distinguish between \emph{definite} clauses with \emph{exactly} one positive literal, and \emph{goal} clauses with \emph{no} positive literals.
-A definite clause can be written as an implication $P_1 \wedge \ldots \wedge P_n \to Q$, where each $P_i$ and the head $Q$ are atoms.
-Naturally, a goal clause can then be written $P_1 \wedge \ldots \wedge P_n \to \bot$, although it is really the clause $\lnot P_1 \vee \ldots \vee \lnot P_n$.
 The empty clause $\bot$ is also a goal clause, with $\bot$ for the head and an empty body.
 
 When writing inference rules, we will use the letters $C$ and $D$ to indicate \emph{part} of a (Horn) clause, which may be empty.
@@ -45,7 +43,7 @@ Most general unifiers can be computed with a \emph{unification algorithm}.
 \subsection{The \vampire Automated Theorem Prover}
 \vampire~\cite{vampire,vampire-diary} is a successful automated theorem prover for classical first-order logic with equality.
 It also has extensions for reasoning about fixed pre-defined \emph{theories} (such as arithmetic~\cite{alasca}) and for higher-order logic~\cite{vampire-ho}, but we use only the first-order core and support for inductively-defined data~\cite{coming-to-terms} here.
-We chose \vampire because it is empirically very successful, but we expect that this work could be profitably transplanted on to another ATP system based on superposition, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
+We chose \vampire because it is empirically very successful, but we expect that this work could be profitably transplanted on to another ATP system with a similar calculus, including E~\cite{E}, Zipperposition~\cite{zipperposition}, or iProver~\cite{iProver}.
 Unit equational systems like Twee~\cite{twee} or Waldmeister~\cite{waldmeister} could also be employed by translating Horn clauses~\cite{horn2ueq}.
 Different systems will have complementary strengths.
 \vampire also has potential for further extensions (\cref{sec:discussion}), improving its ability to dispatch Agda goals.
