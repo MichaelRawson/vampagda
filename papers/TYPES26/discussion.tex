@@ -50,7 +50,7 @@ lemmas about \AD{\_≡\_}.
 The generated proofs mirror \vampire's proofs, producing one \AF{letp} binding for each step of a \vampire proof.
 This is ideal for inspecting the result and diagnosing problems, but often very verbose.
 We already apply some simplification during generation, but further work on a ``proof prettifier'' would substantially improve usability.
-As a first step, rewrite rules on proofs of equations, such as $\mathrm{sym}~(\mathrm{sym}~p) \equiv p$, turn a normalised proof into a single chain of steps (see the Pretty example in the supplementary material).
+As a first step, rewrite rules on proofs of equations, such as $\mathrm{sym}~(\mathrm{sym}~p) \equiv p$, turn a normalised proof into a single chain of steps (see the Pretty example in the repository).
 Normalising proofs works, but produces very large terms ---
 as expected from what is effectively cut-elimination.
 Our aim is a sensible

@@ -50,7 +50,7 @@ and \AK{open}~\AD{Grp}~\AB{G} brings the fields of \AB{G} into scope, so
 that \AR{\_+\_} stands for \AR{Grp.\_+\_}~\AB{G}.
 Agda's own proof search does not find this proof, but \vampire finds one
 instantly.\footnote{Further group lemmas are proved similarly
- in the supplementary material (\texttt{Example.agda}, \texttt{Harder.agda}).}
+ in the repository (\texttt{Example.agda}, \texttt{Harder.agda}).}
 The macro proceeds in four stages:
 (i) it reflects the goal and the hints, and collects the symbols that they
 mention;
@@ -111,7 +111,7 @@ Here \AF{map} applies a function \AB{f}~:~\AB{A}~$\to$~\AB{B} to every
 element of a list.  Thus record fields, module parameters and lemmas of
 applied modules become ordinary function symbols, with no special
 treatment.\footnote{See, for instance, the Softmax example in the
-supplementary material.}  Each distinct key is one symbol, so \AF{map}~\AB{f} and
+repository.}  Each distinct key is one symbol, so \AF{map}~\AB{f} and
 \AF{map}~\AB{g} are different symbols.
 This splitting is a heuristic: it is our practical answer to what the
 reflection API offers, and we cannot guarantee that every goal with a
