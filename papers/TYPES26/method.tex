@@ -158,8 +158,16 @@ Neither option was attractive for us.
 Modifying \vampire is a great deal of work, causing a (small but present) performance hit and producing a maintenance burden.
 Invoking a certifying ATP on proof steps is also considerable integration work, and occasionally the certifying ATP times out in hard-to-predict ways.
 
-Instead, we exploit the fact that \vampire produces TSTP~\cite{tptp} proofs, which are valid Prolog~\cite{iso-prolog} with some special operators defined.
-We implement the TSTP-Agda translation in \textsc{Isinglass}\footnote{\url{https://github.com/MichaelRawson/isinglass}}, a Prolog program that reconstructs TSTP proofs for several targets, of which Agda is one.\todo{MR: the URL de-anonymises the submission (anonymous option is on); anonymise or defer to camera-ready?}
+Instead, we would like to do a limited amount of search to recover exactly what the ATP did for each inference, guided by the hints we are given.
+For example, \vampire might tell us that a clause was derived from two parent clauses by resolution, but not which literals were involved, nor how it re-ordered literals or permuted equations in the conclusion.
+We are therefore looking for \emph{instances of the resolution rule}, not an arbitrary proof of the conclusion from premises.
+Prolog is a natural fit for this task, especially \vampire can produces TSTP proofs~\cite{tptp}, which are valid Prolog~\cite{iso-prolog} terms with some special operators defined.
+
+For the current report and for other projects, we implemented a common tool \textsc{Isinglass}\footnote{\url{https://github.com/MichaelRawson/isinglass}, commit \texttt{8a08102}.}, a Prolog program that reconstructs TSTP~\cite{tptp} proofs (initially only \vampire, but very possibly others in future), producing an internal intermediate representation which is then used to produce several output formats (of which Agda is one).
+\textsc{Isinglass} is not the main focus of this report, and we aim to give a complete account later, but on its first outing it worked well for our purposes.
+It reconstructs all the \vampire proofs used here quickly.
+
+\iffalse
 \textsc{Isinglass} first reads the proof into an internal database using \texttt{read/1}, recording the name (e.g., \texttt{superposition}) of inferences and their premises.
 At this stage, clauses are given the reading $\mathord{\sim} L_1 \to \ldots \to \mathord{\sim} L_n \to R$ described above.
 Then, for each step in the proof, \textsc{Isinglass} performs backtracking \emph{search} for a valid step, e.g., of superposition, that produces the correct conclusion given the premises, building an Agda proof term as it goes.
@@ -172,6 +180,7 @@ Backtracking search for valid inferences can be implemented concisely and declar
 \todo{MR: update for \textsc{Isinglass}: size, number of backends (Lambdapi, SMT-LIB, built-in checker, Agda)?}
 In principle this search could result in combinatorial blowup, but this does not seem to be a problem in practice and was not seen during testing on the entire supported fragment of the TPTP~\cite{tptp} benchmark set.
 We think this improved behaviour is because the Prolog program \emph{knows it is looking for a single inference}, whereas an external ATP does not.
+\fi
 
 \subsubsection{Edge Cases and Other Inferences}
 \label{sec:edge-cases}

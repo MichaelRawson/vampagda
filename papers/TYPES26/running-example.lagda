@@ -306,11 +306,11 @@ commutativity and associativity of addition, and $n \cdot 1 = n$.
 \end{code}
 All twelve laws are thus proved automatically.  \vampire finds each proof
 in a fraction of a second, and \textsc{Isinglass} translates it in about a
-tenth of a second, although the largest proofs have some twenty steps and
+tenth of a second, although the largest proofs are
 over thirty kilobytes of Agda.  Checking the whole development, with the
 provers, takes about 25 seconds, most of which is spent by Agda building
 the problems and checking the proofs; with the proofs kept
 (\cref{sec:back-in-agda}), it takes about 6 seconds.\footnote{See
 \texttt{Complex.agda} and \texttt{ComplexKept.agda} in the repository.}
-Compared with the two days of the manual proofs, this shows that the
+Compared with two days for manual proofs, this shows that the
 approach is practical.

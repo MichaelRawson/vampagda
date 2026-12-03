@@ -114,7 +114,6 @@ unquotation invokes type checking, thereby ensuring that only well‑typed
 terms are constructed.  The sequel illustrates how reflection is used to
 construct a function \AF{foo} from an AST so that it coincides exactly
 with a specified reference definition \AF{foo′}.
-\vskip 5pt % this is evil but the times are hard
 \noindent
 \begin{code}[hide]
 module R where
@@ -141,7 +140,6 @@ module R where
 We first define four \AK{patterns}, which resemble function definitions
 but may be used within pattern‑matching expressions, and then use them to
 construct the AST shown below:
-\vskip 5pt % yeah, this is evil too
 %\and
 \codeblock{\begin{code}
   foo : ℕ → ℕ
@@ -159,4 +157,3 @@ construct the AST shown below:
 \end{code}
 }
 %\end{mathpar}
-%\todo[inline]{Feels like you meant to say something here?}
