@@ -290,6 +290,7 @@ unquotation invokes type checking, thereby ensuring that only well‑typed
 terms are constructed.  The sequel illustrates how reflection is used to
 construct a function \AF{foo} from an AST so that it coincides exactly
 with a specified reference definition \AF{foo′}.
+\vskip 5pt
 \noindent
 \begin{code}[hide]%
 \>[0]\AgdaKeyword{module}\AgdaSpace{}%
@@ -347,10 +348,7 @@ with a specified reference definition \AF{foo′}.
 \AgdaSymbol{(}\AgdaKeyword{quote}\AgdaSpace{}%
 \AgdaInductiveConstructor{zero}\AgdaSymbol{)}\AgdaSpace{}%
 \AgdaInductiveConstructor{[]}\<%
-\end{code}
-}
-%\and
-\codeblock{\begin{code}%
+\\
 %
 \>[2]\AgdaKeyword{pattern}\AgdaSpace{}%
 \AgdaInductiveConstructor{`suc}\AgdaSpace{}%
@@ -382,10 +380,12 @@ with a specified reference definition \AF{foo′}.
 \AgdaInductiveConstructor{[]}\AgdaSymbol{)}\<%
 \end{code}
 }
-
+\vskip 5pt
+\noindent
 We first define four \AK{patterns}, which resemble function definitions
 but may be used within pattern‑matching expressions, and then use them to
 construct the AST shown below:
+\vskip 5pt
 %\and
 \codeblock{\begin{code}%
 %

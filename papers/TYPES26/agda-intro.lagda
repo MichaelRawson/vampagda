@@ -114,6 +114,7 @@ unquotation invokes type checking, thereby ensuring that only well‑typed
 terms are constructed.  The sequel illustrates how reflection is used to
 construct a function \AF{foo} from an AST so that it coincides exactly
 with a specified reference definition \AF{foo′}.
+\vskip 5pt
 \noindent
 \begin{code}[hide]
 module R where
@@ -128,18 +129,16 @@ module R where
 \codeblock{\begin{code}
   pattern `ℕ        = def (quote ℕ) []
   pattern `zero     = con (quote zero) []
-\end{code}
-}
-%\and
-\codeblock{\begin{code}
   pattern `suc x    = con (quote suc) (vArg x ∷ [])
   pattern _`+_ x y  = def (quote _+_) (vArg x ∷ vArg y ∷ [])
 \end{code}
 }
-
+\vskip 5pt
+\noindent
 We first define four \AK{patterns}, which resemble function definitions
 but may be used within pattern‑matching expressions, and then use them to
 construct the AST shown below:
+\vskip 5pt
 %\and
 \codeblock{\begin{code}
   foo : ℕ → ℕ

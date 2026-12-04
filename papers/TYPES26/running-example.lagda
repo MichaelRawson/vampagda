@@ -314,3 +314,14 @@ the problems and checking the proofs; with the proofs kept
 \texttt{Complex.agda} and \texttt{ComplexKept.agda} in the repository.}
 Compared with two days for manual proofs, this shows that the
 approach is practical.
+
+\paragraph*{Generative AI}
+Why bother with all of this if a large language model (LLM) product can automatically solve the same goals with fewer restrictions?
+To illustrate, we prompted the popular commercial package Claude Code to fill the twelve holes in the case study.
+A reasonable degree of isolation was enforced to prevent the model ``cheating'' in various ways: see the supplementary material for details, including transcripts.
+Claude opted to use Agda's tactic for rings~\cite{agda-ring} but struggled with it, eventually finishing in 394 seconds.
+A second run was instructed not to use this kind of automation, completing proofs more straightforwardly in 201 seconds.
+
+The two approaches are therefore complementary: ATPs are arguably less flexible and robust for this task than an LLM, but where they can solve a goal ATPs use considerably less time and compute.
+LLMs could also profitably use an ATP to fill a hole, in a similar way to existing tool use.
+We therefore contend that it is not a question of LLMs or ATPs, but the combination of \emph{both}.
